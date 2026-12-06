@@ -2,9 +2,12 @@
 
 /*
  * Design tokens — docs/visual-design-spec.md §3.
- * The site is dark-only by design; tokens are defined once on :root.
+ * Defined once in @theme: Tailwind generates utilities (bg-surface, text-accent, …)
+ * and also emits each token as a CSS variable (var(--color-bg)) for custom CSS and R3F.
+ * The site is dark-only by design.
+ * Contrast (WCAG): every text token ≥ 4.5:1 on bg, surface and surface-raised.
  */
-:root {
+@theme {
   --color-bg: #080c12;
   --color-bg-soft: #0b1119;
   --color-surface: #101923;
@@ -12,12 +15,25 @@
   --color-border: rgb(190 210 226 / 0.14);
   --color-text: #f2f6f8;
   --color-text-muted: #a2b0bd;
-  --color-text-subtle: #748392;
+  /* was #748392 in spec v1.0: 4.15:1 on surface-raised failed AA; now ≥ 4.62:1 everywhere */
+  --color-text-subtle: #7c8b9a;
   --color-accent: #62d6c5;
   --color-accent-soft: rgb(98 214 197 / 0.12);
   --color-secondary: #8da9ff;
   --color-focus: #a8f1e6;
 
+  --radius-card: 18px;
+  --radius-control: 11px;
+}
+
+/* next/font exposes these variables on <html>, so they must stay runtime references. */
+@theme inline {
+  --font-display: var(--font-space-grotesk), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+}
+
+:root {
   --motion-quick: 160ms;
   --motion-standard: 260ms;
   --motion-reveal: 650ms;
@@ -26,28 +42,6 @@
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
 
   color-scheme: dark;
-}
-
-@theme inline {
-  --color-bg: var(--color-bg);
-  --color-bg-soft: var(--color-bg-soft);
-  --color-surface: var(--color-surface);
-  --color-surface-raised: var(--color-surface-raised);
-  --color-border: var(--color-border);
-  --color-text: var(--color-text);
-  --color-text-muted: var(--color-text-muted);
-  --color-text-subtle: var(--color-text-subtle);
-  --color-accent: var(--color-accent);
-  --color-accent-soft: var(--color-accent-soft);
-  --color-secondary: var(--color-secondary);
-  --color-focus: var(--color-focus);
-
-  --font-display: var(--font-space-grotesk), ui-sans-serif, system-ui, sans-serif;
-  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
-
-  --radius-card: 18px;
-  --radius-control: 11px;
 }
 
 @layer base {

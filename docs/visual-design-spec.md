@@ -1,7 +1,8 @@
 # Taufeeq Ahmad — Portfolio Visual Design Specification
 
-**Version:** 1.0  
-**Status:** Design baseline for Phase 0  
+**Version:** 1.1  
+**Status:** Phase 2 design baseline  
+**Changelog:** v1.1 — five flagships (D8), no launch metrics (D9), two visual-intensity levels with sci-fi `/universe` (D5), hybrid navigation (D1), contact form fields (D3), five-node constellation layout, Agent Compute Fabric node metaphor, featured-card grid.  
 **Primary audience:** Recruiters and engineering hiring managers hiring AI Engineers, Agentic AI Engineers, and Full-Stack AI Developers  
 **Visual direction:** AI Systems Universe — premium, dark, technically grounded, immersive but recruiter-first
 
@@ -12,7 +13,7 @@
 Create a memorable personal portfolio that communicates three things quickly:
 
 1. **Professional identity:** AI Engineer · Agentic AI · Full-Stack AI Developer.
-2. **Engineering evidence:** four substantial project case studies covering voice AI, multilingual AI, RAG, multi-agent orchestration, and MCP tooling.
+2. **Engineering evidence:** five substantial project case studies covering agent infrastructure (sandboxed code execution), voice AI, multilingual AI, RAG, multi-agent orchestration, and MCP tooling.
 3. **Working style:** someone who can reason about complete systems—not only prompt an LLM—including backend services, retrieval, orchestration, safety, evaluation, observability, and deployment.
 
 The immersive 3D experience is the site's visual signature. It is not the content architecture. Recruiters must be able to understand the profile, open projects, inspect evidence, and download the résumé without learning how to operate a 3D environment.
@@ -24,7 +25,7 @@ The immersive 3D experience is the site's visual signature. It is not the conten
 - Do not add an empty Publications or Research page at launch.
 - Use **Selected Projects** or **Engineering Work**, not **Professional Experience**, for project-led evidence.
 - Research interests may appear as a small, clearly labelled subsection in About. A full research profile can be enabled later when there are genuine papers, preprints, experiments, or substantial research artifacts.
-- Project metrics from the résumé should only be published with enough context to explain the test setup, sample size, measurement method, and limitations.
+- **No performance or quality metrics at launch (D9).** Metrics return only when backed by a committed evaluation script and recorded results, published with test setup, sample size, measurement method, and limitations. Verified test counts and architecture facts may be shown.
 
 ---
 
@@ -32,9 +33,16 @@ The immersive 3D experience is the site's visual signature. It is not the conten
 
 ### Brand idea
 
-**The AI Systems Universe**: a visual metaphor for an engineer building connected AI systems. A central orchestration core is connected to four project constellations. Each constellation has a distinct visual language, while all belong to the same coherent system.
+**The AI Systems Universe**: a visual metaphor for an engineer building connected AI systems. A central orchestration core is connected to five project constellations. Each constellation has a distinct visual language, while all belong to the same coherent system.
 
-This is intentionally not a literal space game, sci-fi cockpit, or simulated research laboratory. Avoid dashboards full of fake metrics, excessive neon, random floating code, decorative terminal windows, and stock-looking robot imagery.
+### Two intensity levels (D5)
+
+| Level                | Where                                   | Treatment                                                                                                                                         |
+| -------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Restrained**       | Homepage hero, all content pages        | As specified in this document: one signature scene, editorial layout, minimal glow                                                                |
+| **Cinematic sci-fi** | Opt-in `/universe` only (plan Phase 7b) | Custom shaders, holographic materials, data-packet particle flows along real pipeline paths, selective bloom, depth of field, camera fly-throughs |
+
+**Rule for both: sci-fi in craft, not clichés.** Every visual element maps to a real system component, data flow, or documented design decision. Excluded everywhere: dashboards full of fake metrics or telemetry, glitch text, random floating code, decorative terminal windows, custom cursors, autoplaying sound, stock-looking robot imagery, and literal space-game or cockpit framing.
 
 ### Personality
 
@@ -58,20 +66,20 @@ This is intentionally not a literal space game, sci-fi cockpit, or simulated res
 
 ### Color palette
 
-| Token                    | Value                       | Usage                                 |
-| ------------------------ | --------------------------- | ------------------------------------- |
-| `--color-bg`             | `#080C12`                   | Main page background                  |
-| `--color-bg-soft`        | `#0B1119`                   | Alternate page section background     |
-| `--color-surface`        | `#101923`                   | Cards and navigation surfaces         |
-| `--color-surface-raised` | `#152230`                   | Hovered cards and floating panels     |
-| `--color-border`         | `rgba(190, 210, 226, 0.14)` | Fine separators and card borders      |
-| `--color-text`           | `#F2F6F8`                   | Main text                             |
-| `--color-text-muted`     | `#A2B0BD`                   | Supporting text                       |
-| `--color-text-subtle`    | `#748392`                   | Captions and metadata                 |
-| `--color-accent`         | `#62D6C5`                   | Primary accent, active states, links  |
-| `--color-accent-soft`    | `rgba(98, 214, 197, 0.12)`  | Accent surfaces and focus backgrounds |
-| `--color-secondary`      | `#8DA9FF`                   | Sparse secondary data highlight       |
-| `--color-focus`          | `#A8F1E6`                   | Visible keyboard focus ring           |
+| Token                    | Value                       | Usage                                                                            |
+| ------------------------ | --------------------------- | -------------------------------------------------------------------------------- |
+| `--color-bg`             | `#080C12`                   | Main page background                                                             |
+| `--color-bg-soft`        | `#0B1119`                   | Alternate page section background                                                |
+| `--color-surface`        | `#101923`                   | Cards and navigation surfaces                                                    |
+| `--color-surface-raised` | `#152230`                   | Hovered cards and floating panels                                                |
+| `--color-border`         | `rgba(190, 210, 226, 0.14)` | Fine separators and card borders                                                 |
+| `--color-text`           | `#F2F6F8`                   | Main text                                                                        |
+| `--color-text-muted`     | `#A2B0BD`                   | Supporting text                                                                  |
+| `--color-text-subtle`    | `#7C8B9A`                   | Captions and metadata (v1.1: was `#748392`, which failed AA on `surface-raised`) |
+| `--color-accent`         | `#62D6C5`                   | Primary accent, active states, links                                             |
+| `--color-accent-soft`    | `rgba(98, 214, 197, 0.12)`  | Accent surfaces and focus backgrounds                                            |
+| `--color-secondary`      | `#8DA9FF`                   | Sparse secondary data highlight                                                  |
+| `--color-focus`          | `#A8F1E6`                   | Visible keyboard focus ring                                                      |
 
 **Usage rule:** accent teal should occupy a small fraction of the interface. It is for emphasis, selected states, and meaningful 3D energy paths—not large blocks of text or every button.
 
@@ -125,15 +133,15 @@ Keep paragraph line length around 55–68 characters. Do not use all-caps for lo
 A fixed or sticky top navigation, 68–76 px tall, with a faint bottom border and a slightly translucent background after scroll.
 
 **Left:** compact wordmark `TAUFEEQ AHMAD` with a small geometric node mark.  
-**Center/right:** `Work`, `Stack`, `About`.  
-**Far right:** `Download résumé` as the primary navigation action.
+**Center/right:** `Work`, `About`, `Contact`.  
+**Far right:** `Résumé` as the primary navigation action.
 
-Navigation behavior:
+Navigation behavior (hybrid model, D1):
 
-- `Work` scrolls to Selected Projects.
-- `Stack` scrolls to Technical Focus.
-- `About` scrolls to About.
-- Résumé opens the current PDF in a new tab or downloads it.
+- Nav links are real page links: `Work` → `/projects`, `About` → `/about`, `Contact` → `/contact`. They work without JavaScript and from every page.
+- On the homepage only, `Work` may intercept to smooth-scroll to the Selected Work section (respecting reduced motion); the URL still updates to a shareable state.
+- Technical Focus ("Stack") lives as a homepage section and on `/about`; it is not a top-level nav item.
+- Résumé goes to `/resume`, which offers the PDF download and an HTML summary.
 - A compact active-section indicator may appear, but avoid a large animated underline that competes with the hero.
 
 ### Mobile
@@ -284,7 +292,7 @@ On small screens, keep the headline, supporting copy, and at least one CTA visib
 
 ### Purpose
 
-Represent the four documented engineering projects as connected systems around a central orchestration core. The scene should communicate architecture and connected components—not make a claim about artificial consciousness, published research, or a literal simulation of an AI brain.
+Represent the five documented engineering projects as connected systems around a central orchestration core. The scene should communicate architecture and connected components—not make a claim about artificial consciousness, published research, or a literal simulation of an AI brain.
 
 ### Composition
 
@@ -295,22 +303,24 @@ A single 3D group centered in the right side of the desktop hero:
 - **KoyalAI node:** two interlocking wave bands or paired signal ribbons. Represents multilingual voice pathways.
 - **PDF RAG node:** a compact stack of translucent document planes with small indexed points. Represents document ingestion and retrieval.
 - **Iris node:** a hub with 5–7 small tool nodes connected by thin lines. Represents agent-to-tool orchestration and MCP.
-- **Connections:** four curved, thin tubes or line segments from the core to the project nodes. Use a small travelling light pulse only on hover or during initial reveal.
+- **Agent Compute Fabric node:** a lattice of small cubic cells (microVMs) inside a thin wireframe containment cage; one or two cells softly lit at a time (an active sandbox), the cage edges brighten on hover. Represents isolated, jailed execution of agent-generated code. Placed at the bottom of the constellation as the execution layer the other systems rest on.
+- **Connections:** five curved, thin tubes or line segments from the core to the project nodes. Use a small travelling light pulse only on hover or during initial reveal.
 - **Atmosphere:** sparse particles and a faint radial haze. No dense starfield, no ground plane, and no unrelated floating objects.
 
 ### Suggested scene coordinates
 
-All coordinates are local to a single `SystemsGroup` centered at the origin. Adjust after visual composition testing:
+All coordinates are local to a single `SystemsGroup` centered at the origin. Nodes sit on a point-down pentagon (ellipse radii 2.4 × 1.5): the voice pair on top, agent and retrieval systems on the sides, compute infrastructure at the base. Adjust after visual composition testing:
 
-| Object       | Position (x, y, z)     | Approx. relative scale |
-| ------------ | ---------------------- | ---------------------- |
-| Central core | `(0, 0, 0)`            | `1.0`                  |
-| EMMA         | `(-2.15, 1.25, 0.2)`   | `0.55`                 |
-| KoyalAI      | `(2.15, 1.25, -0.25)`  | `0.58`                 |
-| PDF RAG      | `(-2.15, -1.25, -0.2)` | `0.56`                 |
-| Iris         | `(2.15, -1.25, 0.25)`  | `0.58`                 |
+| Object               | Angle | Position (x, y, z)     | Approx. relative scale |
+| -------------------- | ----- | ---------------------- | ---------------------- |
+| Central core         | —     | `(0, 0, 0)`            | `1.0`                  |
+| EMMA                 | 126°  | `(-1.41, 1.21, 0.2)`   | `0.52`                 |
+| KoyalAI              | 54°   | `(1.41, 1.21, -0.25)`  | `0.54`                 |
+| Iris                 | −18°  | `(2.28, -0.46, 0.25)`  | `0.54`                 |
+| Agent Compute Fabric | −90°  | `(0, -1.5, 0.1)`       | `0.56`                 |
+| PDF RAG              | 198°  | `(-2.28, -0.46, -0.2)` | `0.50`                 |
 
-The whole constellation should fit within approximately 5.8 world units wide by 3.8 world units high. Keep the outermost object at least 8–10% inside the canvas frame at the default camera position.
+Node scales are slightly smaller than the four-node layout to keep separation with five nodes. The whole constellation should fit within approximately 5.8 world units wide by 3.8 world units high. Keep the outermost object at least 8–10% inside the canvas frame at the default camera position.
 
 ### Materials and lighting
 
@@ -426,24 +436,27 @@ Do not put all project details in the hover panel. It is a discovery affordance,
 ### Section A — Selected Engineering Work
 
 Heading: **Selected engineering work**  
-Intro: `Four systems. Different problems. One systems-oriented approach.`
+Intro: `Five systems. Different problems. One systems-oriented approach.`
 
-Use a 2 × 2 desktop grid and a single-column mobile layout. Each project card should include:
+Desktop layout: the first project is a **featured full-width card** (image left, text right), followed by a **2 × 2 grid** of the remaining four. Tablet: featured card stacks image-over-text, then 2 columns if each card stays ≥ 340 px wide. Mobile: single column. Each project card should include:
 
 - A genuine screenshot, custom diagram, or carefully designed project visual.
 - Project title and concise category.
 - A two-line problem/solution summary.
 - Three to five relevant technology tags.
-- One or two evidence points, when verifiable.
+- One or two evidence points, when verifiable (architecture facts or test counts — no performance metrics at launch, D9).
 - `View case study` as the primary card action.
 - GitHub/demo links only when the repository or demo is public and functional.
 
 Initial order:
 
-1. **EMMA** — Multi-Tenant NHS AI Voice Receptionist.
-2. **KoyalAI** — Multilingual Enterprise Voice AI Platform.
-3. **Multi-Agentic PDF RAG Q&A System.**
-4. **Iris** — Multi-Agent AI System with MCP Tooling.
+1. **Agent Compute Fabric** — Firecracker microVM sandbox for agent-generated code _(featured card)_.
+2. **EMMA** — Multi-tenant AI voice receptionist prototype with a pre-LLM safety gate.
+3. **KoyalAI** — Multilingual (Hindi · English · Hinglish) voice AI platform.
+4. **Iris** — Multi-agent platform with custom MCP tooling.
+5. **Multi-Agentic PDF RAG** — PDF question answering with source citations.
+
+Do not use "production", "enterprise", or "NHS-deployed" framing for these personal projects.
 
 The case studies should clearly distinguish what was implemented, what was benchmarked, and what remains planned. Avoid describing a personal project as a deployed customer production system unless that is verifiably true.
 
@@ -473,7 +486,7 @@ Suggested content hierarchy:
 
 Heading: **Let's build something intelligent.**
 
-Include email, GitHub, LinkedIn, and a simple contact form. Keep the form minimal: name, email, message. Show clear success/error feedback and protect the endpoint from spam.
+Include email, GitHub, LinkedIn, and a simple contact form. Keep the form minimal: name, email, reason (optional select: job opportunity, collaboration, freelance, other), message (D3). Show clear success/error feedback and protect the endpoint from spam.
 
 ---
 
@@ -622,7 +635,7 @@ The design is ready to implement when all of the following are true:
 
 ### 3D scene
 
-- [ ] The four project nodes are visually distinguishable.
+- [ ] The five project nodes are visually distinguishable.
 - [ ] The central core and connections communicate one coherent system.
 - [ ] The composition fits without clipping at supported desktop sizes.
 - [ ] Mouse movement is subtle and never disorients the viewer.
@@ -657,3 +670,70 @@ The design is ready to implement when all of the following are true:
 7. Connect dynamic project content and then build the admin interface.
 
 **Design principle to preserve throughout implementation:** the 3D scene earns attention; the projects earn credibility; the writing earns trust.
+
+---
+
+## 15. Component inventory (Phase 2)
+
+Every component lists required states. Hover is never the only way to reveal information.
+
+| Component                              | Used on                | States                                                                 |
+| -------------------------------------- | ---------------------- | ---------------------------------------------------------------------- |
+| Site header + mobile menu              | All public             | default · scrolled (translucent) · menu open · focus                   |
+| Skip link                              | All                    | hidden · focused (visible)                                             |
+| Footer                                 | All public             | default                                                                |
+| Button — primary (pill, accent fill)   | CTAs                   | default · hover · focus · active · disabled · loading                  |
+| Button — secondary (pill, outline)     | CTAs                   | default · hover · focus · active · disabled                            |
+| Button — control (10–12 px radius)     | Admin, filters         | default · hover · focus · active · disabled · pressed (`aria-pressed`) |
+| Tag / pill                             | Cards, case studies    | static · filter-chip selected/unselected                               |
+| Project card                           | Home, `/projects`      | default · hover/focus (raised surface) · featured variant              |
+| Section heading + eyebrow              | All                    | —                                                                      |
+| Breadcrumb                             | Case study             | —                                                                      |
+| Case-study table of contents           | Case study             | default · active section · collapsed (mobile)                          |
+| Callout (note / limitation / evidence) | Case study             | info · caution                                                         |
+| Figure with caption                    | Case study             | loading (reserved aspect ratio) · loaded · error (alt text shown)      |
+| Constellation project control list     | Home hero, `/universe` | default · focus · selected                                             |
+| Constellation preview panel            | Home hero              | hidden · visible · dismissed                                           |
+| Form field (input, select, textarea)   | Contact, admin         | default · focus · invalid (message + `aria-invalid`) · disabled        |
+| Form status banner                     | Contact, admin         | success · error · submitting                                           |
+| Dialog (confirm)                       | Admin                  | open (focus trapped, Cancel focused) · closed (focus restored)         |
+| Toast                                  | Admin                  | success · error (auto-dismiss ≥ 5 s, pausable)                         |
+| Data table / list                      | Admin                  | loading · empty · populated · paginated                                |
+| Status badge                           | Admin                  | draft · published · archived · unread · read                           |
+
+Build order: implement with Tailwind + shadcn/ui primitives only where a primitive adds accessibility behavior (dialog, select, toast); keep presentational components hand-written.
+
+## 16. Accessibility checklist (Phase 2 gate, re-verified in Phase 11)
+
+**Contrast** (computed, WCAG 2.2):
+
+| Text token                     | on `bg` | on `surface` | on `surface-raised` |
+| ------------------------------ | ------- | ------------ | ------------------- |
+| `text` `#F2F6F8`               | 18.02   | 16.29        | 14.82               |
+| `text-muted` `#A2B0BD`         | 8.85    | 8.00         | 7.27                |
+| `text-subtle` `#7C8B9A` (v1.1) | 5.61    | ≥ 4.6        | 4.62                |
+| `accent` `#62D6C5`             | 11.15   | 10.08        | 9.16                |
+| `secondary` `#8DA9FF`          | 8.63    | 7.81         | 7.10                |
+| `bg` text on `accent` button   | 11.15   | —            | —                   |
+
+All pairs pass AA for normal text (≥ 4.5). `text-subtle` v1.0 (`#748392`) failed on `surface-raised` (4.15) and was replaced.
+
+**Checklist**
+
+- [x] All text tokens ≥ 4.5:1 on every surface they appear on.
+- [x] Focus ring token (`focus`, ≥ 12.5:1) is visible on all surfaces; 2 px outline, 3 px offset.
+- [ ] Skip link, landmarks (`header`, `nav`, `main`, `footer`), one `h1` per page, ordered headings.
+- [ ] Every constellation node has an HTML control with an accessible name; canvas is `aria-hidden`.
+- [ ] Selection never communicated by color alone (outline + label + `aria-current`/`aria-pressed`).
+- [ ] Mobile menu: `aria-expanded`, Esc closes, focus returns to trigger.
+- [ ] Forms: visible labels, programmatic errors (`aria-describedby`), error summary on submit.
+- [ ] `prefers-reduced-motion`: no autoplay, parallax, idle rotation, or staggered reveals (implemented globally in CSS; R3F scene must read the same media query).
+- [ ] Touch targets ≥ 44 × 44 px for primary actions.
+- [ ] No content available only on hover; no flashing > 3/s.
+- [ ] Images: meaningful alt; decorative images `alt=""`.
+
+Unchecked items are implementation-time checks (Phases 5–8) verified in Phase 11.
+
+## 17. High-fidelity references
+
+No separate mockup tool is used. High-fidelity references are produced as coded pages (Phase 5) against this spec and reviewed in the browser at 390, 768, 1280 and 1440 px; screenshots of approved states are stored with the release notes. This keeps design and implementation from drifting.
