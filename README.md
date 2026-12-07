@@ -30,25 +30,26 @@ create a user and run `pnpm admin:grant <email> --local`.
 
 ## Scripts
 
-| Script                         | Purpose                                                            |
-| ------------------------------ | ------------------------------------------------------------------ |
-| `pnpm dev`                     | Development server                                                 |
-| `pnpm build` / `pnpm start`    | Production build / serve                                           |
-| `pnpm typecheck`               | Generate route types, then `tsc --noEmit`                          |
-| `pnpm lint`                    | ESLint (Next core-web-vitals + TypeScript)                         |
-| `pnpm format` / `format:check` | Prettier (with Tailwind class sorting)                             |
-| `pnpm test`                    | Vitest unit/integration tests                                      |
-| `pnpm test:e2e`                | Playwright (first run: `pnpm exec playwright install chromium`)    |
-| `pnpm check`                   | Typecheck, lint, unit tests and build                              |
-| `pnpm db:start` / `db:stop`    | Start or stop the local Supabase stack                             |
-| `pnpm db:reset`                | Rebuild the local database from migrations and the seed            |
-| `pnpm db:test`                 | pgTAP tests: RLS, content rules, storage (local stack)             |
-| `pnpm db:lint`                 | Schema linter for `public` and `private`                           |
-| `pnpm db:types`                | Regenerate `lib/supabase/database.types.ts` from the local schema  |
-| `pnpm db:push`                 | Apply pending migrations to the hosted project (`--dry-run` first) |
-| `pnpm db:dump`                 | Back up the hosted database to `backups/` (gitignored)             |
-| `pnpm admin:grant`             | List, grant or revoke admin access (`--local` for the local stack) |
-| `pnpm check:hosted`            | Probe the hosted project with the publishable key only             |
+| Script                         | Purpose                                                                                                                                                     |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm dev`                     | Development server                                                                                                                                          |
+| `pnpm build` / `pnpm start`    | Production build / serve                                                                                                                                    |
+| `pnpm typecheck`               | Generate route types, then `tsc --noEmit`                                                                                                                   |
+| `pnpm lint`                    | ESLint (Next core-web-vitals + TypeScript)                                                                                                                  |
+| `pnpm format` / `format:check` | Prettier (with Tailwind class sorting)                                                                                                                      |
+| `pnpm test`                    | Vitest unit/integration tests                                                                                                                               |
+| `pnpm test:e2e`                | Playwright (first run: `pnpm exec playwright install chromium`)                                                                                             |
+| `pnpm check`                   | Typecheck, lint, unit tests and build                                                                                                                       |
+| `pnpm verify`                  | Everything, in order: the checks above, local database tests, browser tests, build, then the hosted-project probe. Needs Docker. Run before closing a phase |
+| `pnpm db:start` / `db:stop`    | Start or stop the local Supabase stack                                                                                                                      |
+| `pnpm db:reset`                | Rebuild the local database from migrations and the seed                                                                                                     |
+| `pnpm db:test`                 | pgTAP tests: RLS, content rules, storage (local stack)                                                                                                      |
+| `pnpm db:lint`                 | Schema linter for `public` and `private`                                                                                                                    |
+| `pnpm db:types`                | Regenerate `lib/supabase/database.types.ts` from the local schema                                                                                           |
+| `pnpm db:push`                 | Apply pending migrations to the hosted project (`--dry-run` first)                                                                                          |
+| `pnpm db:dump`                 | Back up the hosted database to `backups/` (gitignored)                                                                                                      |
+| `pnpm admin:grant`             | List, grant or revoke admin access (`--local` for the local stack)                                                                                          |
+| `pnpm check:hosted`            | Probe the hosted project with the publishable key only                                                                                                      |
 
 **End-to-end tests** build the app on port 3100. When the local stack is running, they build it
 against that stack, create two throwaway local accounts, and run the admin sign-in tests; otherwise
