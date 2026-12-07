@@ -27,8 +27,12 @@ pnpm dev:local               # http://localhost:3000, against the local stack
 `pnpm dev:local` points the dev server at the local stack for that run only; `.env.local` is left
 alone. The local seed publishes the five case studies, so this is the way to review content. Next.js
 runs one dev server per checkout, so stop `pnpm dev` first.
-`pnpm dev` uses whatever `.env.local` names, normally the hosted project. To sign in to `/admin`
-locally, create a user in Studio (http://127.0.0.1:54323) and run `pnpm admin:grant <email> --local`.
+`pnpm dev` uses whatever `.env.local` names, normally the hosted project.
+
+**Signing in to `/admin`** uses the accounts of whichever project the dev server points at: your
+hosted account works under `pnpm dev`, not under `pnpm dev:local`. For local sign-in, create a local
+account once with `pnpm admin:password <email> --local`, then run `pnpm admin:grant <email> --local`.
+If you forget the hosted password, `pnpm admin:password <email>` sets a new one (no email needed).
 
 ## Scripts
 
@@ -52,6 +56,7 @@ locally, create a user in Studio (http://127.0.0.1:54323) and run `pnpm admin:gr
 | `pnpm db:push`                 | Apply pending migrations to the hosted project (`--dry-run` first)                                                                                          |
 | `pnpm db:dump`                 | Back up the hosted database to `backups/` (gitignored)                                                                                                      |
 | `pnpm admin:grant`             | List, grant or revoke admin access (`--local` for the local stack)                                                                                          |
+| `pnpm admin:password`          | Set a new password at a hidden prompt and sign out every session (`--local` also creates the account if it's missing)                                       |
 | `pnpm check:hosted`            | Probe the hosted project with the publishable key only                                                                                                      |
 
 **End-to-end tests** build the app on port 3100. They need the local stack: the build runs against

@@ -118,15 +118,21 @@ The proxy only checks that a session exists; it is a fast first gate, not the au
 
 **Sign-in errors** are one generic message, so the form never reveals whether an account exists.
 
+**Password recovery** has no email path. The owner sets a new password with `pnpm admin:password`,
+which needs the database owner's credentials, hashes the password locally with bcrypt (the plaintext
+never reaches the database or its logs), and signs out every session. An emailed reset link would
+make the mailbox a second way in; add one only together with Phase 6's TOTP, so that a reset alone
+can't reach `/admin`.
+
 ## 7. Secrets inventory
 
-| Variable                               | Sensitivity                         | Where it lives                      | Used by                                           |
-| -------------------------------------- | ----------------------------------- | ----------------------------------- | ------------------------------------------------- |
-| `NEXT_PUBLIC_SUPABASE_URL`             | Public                              | `.env.local`, Vercel                | App (browser and server)                          |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Public by design; RLS makes it safe | `.env.local`, Vercel                | App (browser and server)                          |
-| `SUPABASE_SECRET_KEY`                  | **Secret**; bypasses RLS            | `.env.local`, Vercel (from Phase 9) | Server only, the uses listed below                |
-| `SUPABASE_DB_URL`                      | **Secret**; database owner          | `.env.local` only. Never on Vercel  | `pnpm db:push`, `db:dump`, `admin:grant`          |
-| `SUPABASE_DB_CA_CERT`                  | Not secret (a file path)            | `.env.local`                        | Scripts, to verify the database's TLS certificate |
+| Variable                               | Sensitivity                         | Where it lives                      | Used by                                                    |
+| -------------------------------------- | ----------------------------------- | ----------------------------------- | ---------------------------------------------------------- |
+| `NEXT_PUBLIC_SUPABASE_URL`             | Public                              | `.env.local`, Vercel                | App (browser and server)                                   |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Public by design; RLS makes it safe | `.env.local`, Vercel                | App (browser and server)                                   |
+| `SUPABASE_SECRET_KEY`                  | **Secret**; bypasses RLS            | `.env.local`, Vercel (from Phase 9) | Server only, the uses listed below                         |
+| `SUPABASE_DB_URL`                      | **Secret**; database owner          | `.env.local` only. Never on Vercel  | `pnpm db:push`, `db:dump`, `admin:grant`, `admin:password` |
+| `SUPABASE_DB_CA_CERT`                  | Not secret (a file path)            | `.env.local`                        | Scripts, to verify the database's TLS certificate          |
 
 Local-stack keys printed by `supabase start` are fixed demo values that only work against
 `127.0.0.1`. The end-to-end test passwords in `tests/e2e/support/local-supabase.ts` exist only in
@@ -235,10 +241,11 @@ requiring an `aal2` session.
 
 ## 13. Incident response
 
-| Situation                             | Do this now                                                                                                                                                           |
-| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Secret key exposed                    | Project Settings → API Keys: create a new secret key, update Vercel and `.env.local`, delete the old one. Then review recent content and inbox changes.               |
-| Database password exposed             | Project Settings → Database: reset the password, update `.env.local`. Then review migration history and `admin_users`.                                                |
-| Owner account suspected compromised   | `pnpm admin:grant <email> --revoke` first. This takes effect on the next query, because RLS re-checks `admin_users` every time. Then reset the password and re-grant. |
-| Unknown accounts appear               | Confirm sign-up is off (`pnpm check:hosted`), delete the accounts, and check `admin_users` with `pnpm admin:grant --list`.                                            |
-| Publishable key abused (spam traffic) | It is public by design, and RLS limits what it can do. If needed, rotate it in Project Settings → API Keys and redeploy.                                              |
+| Situation                             | Do this now                                                                                                                                                                                                        |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Secret key exposed                    | Project Settings → API Keys: create a new secret key, update Vercel and `.env.local`, delete the old one. Then review recent content and inbox changes.                                                            |
+| Database password exposed             | Project Settings → Database: reset the password, update `.env.local`. Then review migration history and `admin_users`.                                                                                             |
+| Owner account suspected compromised   | `pnpm admin:grant <email> --revoke` first. This takes effect on the next query, because RLS re-checks `admin_users` every time. Then `pnpm admin:password <email>` (it also signs out every session) and re-grant. |
+| Owner forgot the password             | `pnpm admin:password <email>` sets a new one at a hidden prompt. It needs `SUPABASE_DB_URL`; if `.env.local` is gone, copy the connection string from the dashboard (Connect → Session pooler).                    |
+| Unknown accounts appear               | Confirm sign-up is off (`pnpm check:hosted`), delete the accounts, and check `admin_users` with `pnpm admin:grant --list`.                                                                                         |
+| Publishable key abused (spam traffic) | It is public by design, and RLS limits what it can do. If needed, rotate it in Project Settings → API Keys and redeploy.                                                                                           |

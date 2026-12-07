@@ -8,7 +8,8 @@ test.skip(!local, "Needs the local Supabase stack: run `pnpm db:start` first.");
 async function signIn(page: Page, email: string, password: string) {
   await page.goto("/admin/login");
   await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill(password);
+  // exact: the "Show password" toggle would otherwise match too.
+  await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
 }
 
@@ -38,6 +39,25 @@ test("nobody can create an account (sign-up is off, email login is on)", async (
     password: "a-perfectly-long-password",
   });
   expect(error?.code).toBe("signup_disabled");
+});
+
+test("the password can be shown while typing and hidden again", async ({ page }) => {
+  await page.goto("/admin/login");
+  const password = page.getByLabel("Password", { exact: true });
+  const toggle = page.getByRole("button", { name: "Show password" });
+
+  await password.fill("visible-for-a-moment");
+  await expect(password).toHaveAttribute("type", "password");
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+
+  await toggle.click();
+  await expect(password).toHaveAttribute("type", "text");
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await expect(password).toHaveValue("visible-for-a-moment");
+  await expect(password).toHaveAttribute("spellcheck", "false");
+
+  await toggle.click();
+  await expect(password).toHaveAttribute("type", "password");
 });
 
 test("a wrong password gets one generic error", async ({ page }) => {

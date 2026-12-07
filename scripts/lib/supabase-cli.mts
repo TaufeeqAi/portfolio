@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import path from "node:path";
 
@@ -27,4 +28,32 @@ export function supabaseCli(): { command: string; prefixArgs: string[] } {
   throw new Error(
     "Supabase CLI not found on PATH. Install it: https://supabase.com/docs/guides/local-development/cli/getting-started",
   );
+}
+
+export type LocalStack = { apiUrl: string; publishableKey: string; secretKey: string };
+
+/**
+ * The running local stack's API URL and keys. They are fixed demo values that only
+ * work against 127.0.0.1. Returns null when the stack is stopped or Docker isn't running.
+ */
+export function readLocalStack(): LocalStack | null {
+  const { command, prefixArgs } = supabaseCli();
+  const status = spawnSync(command, [...prefixArgs, "status", "-o", "json"], {
+    encoding: "utf8",
+    shell: false,
+  });
+  try {
+    const json = JSON.parse(status.stdout) as Record<string, unknown>;
+    const { API_URL: apiUrl, PUBLISHABLE_KEY: publishableKey, SECRET_KEY: secretKey } = json;
+    if (
+      typeof apiUrl === "string" &&
+      typeof publishableKey === "string" &&
+      typeof secretKey === "string"
+    ) {
+      return { apiUrl, publishableKey, secretKey };
+    }
+  } catch {
+    // Not JSON: the stack isn't running.
+  }
+  return null;
 }
