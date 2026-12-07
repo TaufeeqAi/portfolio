@@ -1,7 +1,7 @@
 /**
- * Static site identity used before the Supabase-backed `profile` and
- * `site_settings` tables exist (Phase 4). Values must stay consistent with
- * docs/product-brief.md and the résumé.
+ * Static site identity: used for metadata, the wordmark and fallbacks. Editable
+ * content (bio, links, projects, hero copy) lives in Supabase and is read through
+ * lib/content/queries.ts.
  */
 export const site = {
   name: "Taufeeq Ahmad",
@@ -9,11 +9,7 @@ export const site = {
   description:
     "I build complete AI systems — voice pipelines, retrieval, multi-agent orchestration, and the infrastructure around them.",
   url: process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
-  links: {
-    github: "https://github.com/TaufeeqAi",
-    // TODO(owner): confirm LinkedIn handle spelling before launch.
-    linkedin: "https://www.linkedin.com/in/taufeeq-ahmed",
-  },
+  /** Primary navigation (decision D1). Résumé is a separate header action. */
   nav: [
     { href: "/projects", label: "Work" },
     { href: "/about", label: "About" },

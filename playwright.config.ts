@@ -13,7 +13,11 @@ export default defineConfig({
   testDir: "tests/e2e",
   fullyParallel: true,
   retries: process.env.CI ? 2 : 0,
+  // Sign-in flows chain several auth round trips (action, redirect, session check, redirect);
+  // with every worker sharing one server and the Docker stack, 5s is too tight locally.
+  expect: { timeout: 10_000 },
   globalSetup: "./tests/e2e/global-setup.ts",
+  globalTeardown: "./tests/e2e/global-teardown.ts",
   use: { baseURL, trace: "on-first-retry" },
   projects: [
     { name: "desktop", use: { ...devices["Desktop Chrome"] } },

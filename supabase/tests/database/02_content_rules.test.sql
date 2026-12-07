@@ -1,7 +1,11 @@
--- Phase 4 acceptance: content rules enforced by the database itself.
+-- Phase 4/5 acceptance: content rules enforced by the database itself.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(20);
+select plan(24);
+
+-- The singleton profile row may not exist without the seed.
+insert into public.profile (name, headline) values ('FX Profile', 'FX headline')
+on conflict (id) do nothing;
 
 -- Publishing contract -------------------------------------------------------
 select throws_ok(
@@ -70,6 +74,24 @@ select throws_ok(
 select throws_ok(
   $$ insert into public.profile (id, name, headline) values (2, 'Second', 'Profile') $$,
   '23514', null, 'the profile is a single row'
+);
+select throws_ok(
+  $$ update public.profile set interests = array_fill('x'::text, array[13]) $$,
+  '23514', null, 'the interests list is capped at 12'
+);
+select throws_ok(
+  $$ update public.profile set bio = repeat('x', 5001) $$,
+  '23514', null, 'the bio is capped at 5000 characters'
+);
+select throws_ok(
+  $$ insert into public.project_media (project_id, storage_path, alt_text, width)
+     select id, 'projects/fx/one-side.png', 'Fixture', 800 from public.projects where slug = 'fx-complete' $$,
+  '23514', null, 'media width and height are set together or not at all'
+);
+select lives_ok(
+  $$ insert into public.project_media (project_id, storage_path, alt_text, width, height)
+     select id, 'projects/fx/sized.png', 'Fixture', 1600, 1000 from public.projects where slug = 'fx-complete' $$,
+  'media can record its dimensions'
 );
 select throws_ok(
   $$ insert into public.contact_messages (name, email, message) values ('X', 'not-an-email', 'Hello') $$,

@@ -51,6 +51,10 @@
     background: var(--color-bg);
     color: var(--color-text);
     -webkit-text-size-adjust: 100%;
+    /* In-page links (#work, the case-study contents) glide and clear the sticky header.
+       Reduced motion turns the glide off below; Next disables it during route changes. */
+    scroll-behavior: smooth;
+    scroll-padding-top: 88px;
   }
 
   body {

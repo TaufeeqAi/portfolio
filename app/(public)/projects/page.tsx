@@ -1,26 +1,30 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { PageShell } from "@/components/layout/page-shell";
-import { projects } from "@/lib/content/projects";
+import { getPublishedProjects } from "@/lib/content/queries";
+import { pageMetadata } from "@/lib/seo";
+import { ProjectDirectory } from "@/components/projects/project-directory";
+import { Container } from "@/components/ui/container";
+import { SectionHeading } from "@/components/ui/section-heading";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: "Work",
-  description: "Selected AI engineering projects and case studies.",
-};
+  description:
+    "Case studies of AI systems: agent infrastructure, voice AI, retrieval, and multi-agent tooling — how each is built, tested, and where it falls short.",
+  path: "/projects",
+});
 
-export default function ProjectsPage() {
+export default async function ProjectsPage() {
+  const projects = await getPublishedProjects();
   return (
-    <PageShell eyebrow="Work" title="Selected engineering work">
-      <ul className="grid gap-4">
-        {projects.map((project) => (
-          <li key={project.slug}>
-            <Link href={`/projects/${project.slug}`} className="text-text hover:text-accent">
-              {project.title}
-            </Link>{" "}
-            — {project.tagline}
-          </li>
-        ))}
-      </ul>
-    </PageShell>
+    <Container className="py-16 md:py-24">
+      <SectionHeading
+        level={1}
+        eyebrow="Work"
+        title="Selected engineering work"
+        intro="Each case study covers the problem, the architecture, how it was tested, and its limitations. Search by technology or filter by capability."
+      />
+      <div className="mt-12">
+        <ProjectDirectory projects={projects} />
+      </div>
+    </Container>
   );
 }

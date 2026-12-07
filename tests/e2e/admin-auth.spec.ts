@@ -60,7 +60,7 @@ test("the owner signs in, sees draft content, and signs out", async ({ page }) =
   await expect(page).toHaveURL(/\/admin$/);
   await expect(page.getByRole("heading", { level: 1, name: "Dashboard" })).toBeVisible();
   await expect(page.getByText(E2E_ADMIN.email)).toBeVisible();
-  // The seed's projects are drafts: only an admin session can count them.
+  // Global setup adds a draft project: only an admin session can count it.
   await expect(page.getByRole("listitem").filter({ hasText: "Drafts" })).toContainText(/[1-9]/);
 
   await page.getByRole("button", { name: "Sign out" }).click();

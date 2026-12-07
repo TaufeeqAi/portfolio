@@ -160,9 +160,11 @@ export type Database = {
         Row: {
           avatar_alt: string | null;
           avatar_path: string | null;
+          bio: string;
           contact_email: string | null;
           headline: string;
           id: number;
+          interests: string[];
           location: string | null;
           name: string;
           resume_path: string | null;
@@ -172,9 +174,11 @@ export type Database = {
         Insert: {
           avatar_alt?: string | null;
           avatar_path?: string | null;
+          bio?: string;
           contact_email?: string | null;
           headline: string;
           id?: number;
+          interests?: string[];
           location?: string | null;
           name: string;
           resume_path?: string | null;
@@ -184,9 +188,11 @@ export type Database = {
         Update: {
           avatar_alt?: string | null;
           avatar_path?: string | null;
+          bio?: string;
           contact_email?: string | null;
           headline?: string;
           id?: number;
+          interests?: string[];
           location?: string | null;
           name?: string;
           resume_path?: string | null;
@@ -200,31 +206,37 @@ export type Database = {
           alt_text: string;
           caption: string;
           created_at: string;
+          height: number | null;
           id: string;
           media_type: string;
           project_id: string;
           sort_order: number;
           storage_path: string;
+          width: number | null;
         };
         Insert: {
           alt_text: string;
           caption?: string;
           created_at?: string;
+          height?: number | null;
           id?: string;
           media_type?: string;
           project_id: string;
           sort_order?: number;
           storage_path: string;
+          width?: number | null;
         };
         Update: {
           alt_text?: string;
           caption?: string;
           created_at?: string;
+          height?: number | null;
           id?: string;
           media_type?: string;
           project_id?: string;
           sort_order?: number;
           storage_path?: string;
+          width?: number | null;
         };
         Relationships: [
           {

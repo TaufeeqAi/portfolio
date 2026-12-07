@@ -16,6 +16,9 @@ export const E2E_VISITOR = {
   password: "local-only-e2e-visitor-password",
 };
 
+/** A draft project created by global-setup.ts: it must never be reachable publicly. */
+export const E2E_DRAFT_SLUG = "e2e-draft-project";
+
 const LOCAL_API_URL = /^http:\/\/(127\.0\.0\.1|localhost):\d+$/;
 
 /**

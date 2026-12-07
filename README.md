@@ -21,18 +21,21 @@ Requirements: Node 24+, pnpm 11+, Docker, and the [Supabase CLI](https://supabas
 pnpm install
 cp .env.example .env.local   # fill in the values (see the comments in the file)
 pnpm db:start                # local Supabase: applies migrations and the seed
-pnpm dev                     # http://localhost:3000
+pnpm dev:local               # http://localhost:3000, against the local stack
 ```
 
-To develop against the local stack instead of the hosted project, set `NEXT_PUBLIC_SUPABASE_URL` and
-`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in `.env.local` to the values `pnpm db:start` prints. Then
-create a user and run `pnpm admin:grant <email> --local`.
+`pnpm dev:local` points the dev server at the local stack for that run only; `.env.local` is left
+alone. The local seed publishes the five case studies, so this is the way to review content. Next.js
+runs one dev server per checkout, so stop `pnpm dev` first.
+`pnpm dev` uses whatever `.env.local` names, normally the hosted project. To sign in to `/admin`
+locally, create a user in Studio (http://127.0.0.1:54323) and run `pnpm admin:grant <email> --local`.
 
 ## Scripts
 
 | Script                         | Purpose                                                                                                                                                     |
 | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `pnpm dev`                     | Development server                                                                                                                                          |
+| `pnpm dev:local`               | Development server against the local Supabase stack (`pnpm db:start` first)                                                                                 |
 | `pnpm build` / `pnpm start`    | Production build / serve                                                                                                                                    |
 | `pnpm typecheck`               | Generate route types, then `tsc --noEmit`                                                                                                                   |
 | `pnpm lint`                    | ESLint (Next core-web-vitals + TypeScript)                                                                                                                  |
@@ -51,9 +54,24 @@ create a user and run `pnpm admin:grant <email> --local`.
 | `pnpm admin:grant`             | List, grant or revoke admin access (`--local` for the local stack)                                                                                          |
 | `pnpm check:hosted`            | Probe the hosted project with the publishable key only                                                                                                      |
 
-**End-to-end tests** build the app on port 3100. When the local stack is running, they build it
-against that stack, create two throwaway local accounts, and run the admin sign-in tests; otherwise
-those tests are skipped. This overwrites `.next`, so run `pnpm build` again before `pnpm start`.
+**End-to-end tests** build the app on port 3100. They need the local stack: the build runs against
+it, and global setup adds two throwaway accounts and a draft project (removed again afterwards).
+Without the stack, every test that needs it is skipped. This overwrites `.next`, so run `pnpm build`
+again before `pnpm start`.
+
+## Content and builds
+
+Public pages read Supabase through cached server functions in `lib/content/queries.ts`
+(`"use cache"`, a one-hour lifetime, a cache tag per content type) and are prerendered at build
+time. So:
+
+- `pnpm build` needs the project in `.env.local` to be reachable and fully migrated. After adding a
+  migration, apply it with `pnpm db:push` before building against the hosted project.
+- Only published projects are public. With none published, the home page and the work directory
+  show empty states, and the build prerenders a placeholder case-study route that answers 404.
+- An unknown or draft case-study URL gets a real 404 from `proxy.ts` before anything renders. If
+  that check can't reach the database it lets the request through, and the page's own `notFound()`
+  still answers 404.
 
 ## Environment variables
 
@@ -64,10 +82,10 @@ the [security model](docs/security-model.md).
 ## Structure
 
 ```text
-app/(public)/      public routes (home, projects, about, contact, privacy, résumé)
+app/(public)/      public routes (home, work, case studies, about, experience, résumé, contact, privacy)
 app/admin/         admin sign-in and dashboard (Phase 4); the CMS arrives in Phase 6
-components/        layout, projects, forms, admin, three (3D), ui
-lib/               site config, content access, supabase, validation, utils
+components/        layout, home, projects, content, ui
+lib/               site config, content (queries, mappers, slug gate), projects, seo, supabase, utils
 supabase/          config, migrations (schema, RLS, storage), seed, pgTAP tests
 scripts/           database and admin scripts (run with Node's built-in TypeScript support)
 tests/             unit, integration, e2e

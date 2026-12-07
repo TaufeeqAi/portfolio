@@ -1,24 +1,57 @@
 -- Starter content (public information only). Idempotent and non-destructive:
--- re-running never overwrites rows edited through the admin portal.
+--   * new rows are inserted;
+--   * existing rows only have EMPTY fields filled in, so text edited in the
+--     admin portal is never overwritten, and a project's status never changes.
+-- On a fresh database the five case studies are inserted as published, so the
+-- public site has real content. Projects that already exist (hosted) keep their
+-- status: the owner reviews the drafted text and publishes from the admin.
+--
+-- Wording follows the internal claims ledger: only claims marked "Publish: Yes",
+-- worded as the ledger requires. No performance or quality metrics (D9);
+-- test counts only where the ledger allows them.
 -- Test fixtures do NOT belong here — they live inside pgTAP transactions.
--- Wording follows the internal claims ledger: no performance metrics (D9).
 
-insert into public.profile (id, name, headline, summary, location)
+-- ---------------------------------------------------------------------------
+-- Profile
+-- ---------------------------------------------------------------------------
+insert into public.profile (id, name, headline, summary, location, bio, interests)
 values (
   1,
   'Taufeeq Ahmad',
   'AI Engineer · Agentic AI · Full-Stack AI Developer',
   'I build complete AI systems — voice pipelines, retrieval, multi-agent orchestration, and the infrastructure around them.',
-  'India'
-)
-on conflict (id) do nothing;
+  'India',
+  $bio$I build complete AI systems rather than isolated model demos: voice pipelines, retrieval, multi-agent orchestration, and the infrastructure that keeps generated code safe to run.
 
+I studied Data Science at Maharishi University of Information Technology (B.Tech, 2019–2023). The projects on this site are personal projects built in 2025 and 2026. Each case study separates what is implemented from what has been tested and what is still missing, and none of them quotes a performance number without a recorded result behind it.$bio$,
+  array['Agentic systems', 'Voice AI', 'Multimodal systems', 'World models', 'AI safety and alignment']
+)
+on conflict (id) do update set
+  bio = case when public.profile.bio = '' then excluded.bio else public.profile.bio end,
+  interests = case
+    when cardinality(public.profile.interests) = 0 then excluded.interests
+    else public.profile.interests
+  end;
+
+-- ---------------------------------------------------------------------------
+-- Site settings (value shapes are validated in lib/content/settings.ts)
+-- ---------------------------------------------------------------------------
 insert into public.site_settings (key, value_json)
 values
   ('sections', '{"experience": false, "writing": false, "universe": false}'::jsonb),
-  ('seo', '{"titleSuffix": "Taufeeq Ahmad"}'::jsonb)
+  ('seo', '{"titleSuffix": "Taufeeq Ahmad"}'::jsonb),
+  ('hero', jsonb_build_object(
+    'eyebrow', 'AI Engineer / Agentic AI / Full-Stack AI',
+    'headline', 'Building intelligent systems, agents, and real-time AI applications.',
+    'lead', 'I build AI applications across agent orchestration, voice interfaces, retrieval systems, and backend infrastructure — connecting models, tools, data, and reliable application workflows.',
+    'techLine', 'Python · LangGraph · FastAPI · Voice AI · RAG · MCP',
+    'availability', 'Based in India · Open to AI engineering opportunities'
+  ))
 on conflict (key) do nothing;
 
+-- ---------------------------------------------------------------------------
+-- Social links and education
+-- ---------------------------------------------------------------------------
 insert into public.social_links (label, url, icon_key, sort_order)
 select v.label, v.url, v.icon_key, v.sort_order
 from (values
@@ -41,6 +74,9 @@ where not exists (
   select 1 from public.education where institution = 'Maharishi University of Information Technology'
 );
 
+-- ---------------------------------------------------------------------------
+-- Technical focus: four groups, tools only where a case study demonstrates them
+-- ---------------------------------------------------------------------------
 insert into public.skill_categories (slug, name, description, sort_order)
 values
   ('agents', 'Agent infrastructure & orchestration', 'Agent graphs, tool protocols, and sandboxed execution.', 1),
@@ -58,37 +94,215 @@ from (values
   ('retrieval', 'Qdrant', 1), ('retrieval', 'ChromaDB', 2), ('retrieval', 'SentenceTransformers', 3),
   ('retrieval', 'LaBSE', 4), ('retrieval', 'Cross-encoder reranking', 5),
   ('backend', 'Python', 1), ('backend', 'Rust', 2), ('backend', 'FastAPI', 3), ('backend', 'Docker', 4),
-  ('backend', 'Kubernetes (KinD)', 5), ('backend', 'Langfuse', 6), ('backend', 'Prometheus / Grafana', 7),
-  ('backend', 'RAGAS / DeepEval', 8)
+  ('backend', 'Kubernetes (KinD)', 5), ('backend', 'Redis', 6), ('backend', 'Langfuse', 7),
+  ('backend', 'Prometheus / Grafana', 8), ('backend', 'RAGAS / DeepEval', 9)
 ) as v (category_slug, name, sort_order)
 join public.skill_categories c on c.slug = v.category_slug
 on conflict (category_id, name) do nothing;
 
-insert into public.projects
-  (slug, status, featured, sort_order, title, category, tagline, tech_stack, tags, capability_groups, repo_url)
+-- ---------------------------------------------------------------------------
+-- Projects: the five flagships (D8), in the curated order
+-- ---------------------------------------------------------------------------
+insert into public.projects (
+  slug, status, featured, sort_order, title, category, tagline, summary, ownership,
+  problem, goals, architecture, workflow, evaluation, limitations,
+  tech_stack, tags, capability_groups, repo_url, evidence_point
+)
 values
-  ('agent-compute-fabric', 'draft', true, 1, 'Agent Compute Fabric', 'Agent infrastructure',
-    'A Firecracker microVM sandbox for agent-generated code — jailed, verified, crash-safe, and reachable over REST, MCP, and SDKs.',
-    array['Rust', 'Firecracker', 'Python', 'TypeScript', 'MCP'], array['Rust', 'Firecracker', 'MCP', 'Python', 'TypeScript'],
-    array['agents', 'backend'], 'https://github.com/TaufeeqAi/agent-compute-fabric'),
-  ('emma', 'draft', false, 2, 'EMMA', 'Voice AI · Safety',
-    'A multi-tenant voice receptionist prototype that escalates emergencies before any LLM call.',
-    array['Python', 'FastAPI', 'LangGraph', 'LiveKit', 'Qdrant', 'Whisper', 'Kokoro TTS', 'Next.js'],
-    array['LangGraph', 'LiveKit', 'Qdrant', 'FastAPI'],
-    array['voice', 'retrieval', 'agents'], 'https://github.com/TaufeeqAi/Emma'),
-  ('koyalai', 'draft', false, 3, 'KoyalAI', 'Multilingual voice AI',
-    'A Hindi, English, and Hinglish voice pipeline with cross-lingual, tenant-isolated retrieval.',
-    array['Python', 'FastAPI', 'LangGraph', 'LiveKit', 'Sarvam AI', 'LaBSE', 'Qdrant', 'Redis'],
-    array['LangGraph', 'LaBSE', 'Sarvam AI', 'LiveKit SIP'],
-    array['voice', 'retrieval', 'backend'], 'https://github.com/TaufeeqAi/koyal-ai'),
-  ('iris', 'draft', false, 4, 'Iris', 'Multi-agent · MCP',
-    'LangGraph agents calling custom FastMCP servers for Discord, Telegram, finance, web search, and RAG.',
-    array['Python', 'FastAPI', 'LangGraph', 'FastMCP', 'Kubernetes', 'ChromaDB', 'Streamlit'],
-    array['LangGraph', 'FastMCP', 'Kubernetes', 'ChromaDB'],
-    array['agents', 'backend'], 'https://github.com/TaufeeqAi/Iris-v3'),
-  ('pdf-rag', 'draft', false, 5, 'Multi-Agentic PDF RAG', 'Retrieval',
-    'PDF question answering split into ingestion, embedding, retrieval, and answer agents, with source citations.',
-    array['Python', 'FastAPI', 'Agno', 'Qdrant', 'SentenceTransformers', 'Streamlit', 'Docker'],
-    array['Agno', 'Qdrant', 'FastAPI', 'Streamlit'],
-    array['retrieval', 'agents'], 'https://github.com/TaufeeqAi/multi-agentic-rag-2.0')
-on conflict (slug) do nothing;
+-- Agent Compute Fabric (claims acf-01 … acf-09; acf-10/11/12 appear only as limitations)
+(
+  'agent-compute-fabric', 'published', true, 1, 'Agent Compute Fabric', 'Agent infrastructure',
+  'A Firecracker microVM sandbox for agent-generated code — jailed, verified, crash-safe, and reachable over REST, MCP, and SDKs.',
+  $t$Agent Compute Fabric runs untrusted, AI-generated code inside Firecracker microVMs. A Rust host agent starts each sandbox under Firecracker's jailer, reads the applied confinement back from /proc instead of assuming it, journals every lifecycle step so it can recover after a crash, and is reachable through a REST API, an MCP server, Python and TypeScript SDKs, and a CLI.$t$,
+  'Personal project · 2026 · source-available, incomplete',
+  $t$Agents that write code eventually need to run it, and generated code is untrusted by definition: it can be wrong, it can be steered by a prompt injection, and it runs with whatever access the sandbox gives it. Containers share the host kernel, so a single escape reaches the host.
+
+A microVM gives each run its own kernel behind hardware virtualisation. The hard part is everything around the VM: confining the VMM process itself, controlling the network, keeping track of sandboxes when the host crashes mid-operation, and exposing all of it in a form that agents and developers can call.$t$,
+  $t$- Run every sandbox inside a Firecracker microVM, never directly on the host.
+- Confine the VMM process with the jailer, and check the confinement after start-up rather than trusting the configuration.
+- Give each sandbox either no network or an explicit egress allowlist.
+- Survive a host crash without losing track of sandboxes.
+- Expose the same operations to agents (MCP) and to developers (REST, SDKs, CLI).$t$,
+  $t$The host agent is written in Rust and drives Firecracker through its API. Each microVM is started under the jailer: chroot, a PID namespace, cgroup v2, a per-VM user id, and seccomp. After start-up the agent reads the applied confinement back from /proc and verifies it; a test forbids running with seccomp disabled.
+
+Networking is either none or an allowlist. Allowlisted traffic is redirected with nftables to a relay that only forwards to permitted destinations.
+
+Every lifecycle operation is written to a write-ahead journal first. After a crash, a recovery decision table decides what happens to each sandbox from its last journaled state, so an interrupted operation is not silently lost. Sandboxes can also be snapshotted and restored.
+
+In front of the host sits the developer platform: a REST API described by an OpenAPI document and checked by a conformance suite, an MCP server with 16 tools, Python and TypeScript SDKs (not yet published to a package registry), and a CLI.$t$,
+  $t$Agents reach the sandboxes through the MCP server, which exposes 16 tools, so an agent drives them through the same protocol it uses for its other tools. Developers use the REST API, the SDKs, or the CLI, and the conformance suite checks behaviour against the OpenAPI contract.$t$,
+  $t$The repository contains about 5,000 automated tests across Rust, pytest, and Vitest. Most of them mock or emulate the VM layer, and they are not described here as passing, because the CI workflow is not green yet.
+
+A black-box isolation suite has been run against real microVMs on a nested-KVM development host. That run is self-reported: 144 tests passed, 2 failed, and 24 were skipped, and its logs are not committed.$t$,
+  $t$- The platform layer (REST API, MCP server, SDKs) has so far only run against an in-memory host, not end-to-end against real microVMs.
+- There is no warm pool: every sandbox boots cold.
+- The CI workflow is not green.
+- The SDKs are not published, and the repository has no LICENSE file yet, although its package manifests name Apache-2.0.$t$,
+  array['Rust', 'Firecracker', 'Python', 'TypeScript', 'MCP'],
+  array['Rust', 'Firecracker', 'MCP', 'Python', 'TypeScript'],
+  array['agents', 'backend'],
+  'https://github.com/TaufeeqAi/agent-compute-fabric',
+  'Sandbox confinement is read back from /proc after start-up, not assumed from configuration.'
+),
+-- EMMA (claims emma-01 … emma-06, reworded as the ledger requires; no test counts until emma-07 has a recorded run)
+(
+  'emma', 'published', false, 2, 'EMMA', 'Voice AI · Safety',
+  'A multi-tenant voice receptionist prototype that escalates emergencies before any LLM call.',
+  $t$EMMA is a prototype voice receptionist modelled on NHS GP surgery workflows, with two mock surgeries as tenants. Callers speak to a LangGraph agent through a real-time voice pipeline; a three-layer emergency detector runs before any LLM call, answers come from tenant-isolated retrieval, and a second LLM call checks each answer against the retrieved context.$t$,
+  'Personal project · 2026 · prototype, not deployed',
+  $t$A GP surgery receptionist handles routine questions — opening hours, repeat prescriptions, appointments — but occasionally takes a call that is an emergency. A voice agent for this setting has to answer from the right surgery's information, never mix one surgery's data into another's answers, respond quickly enough to feel conversational, and recognise urgent calls without waiting on a language model.$t$,
+  $t$- Detect emergencies before any LLM call, with deterministic checks that do not depend on model behaviour.
+- Keep each surgery's documents isolated from every other tenant.
+- Support natural turn-taking, including callers who interrupt.
+- Make answer quality measurable with an evaluation harness.$t$,
+  $t$The voice pipeline transcribes speech with Whisper Large-v3 via the Groq API, routes the transcript through a LangGraph agent, and speaks the reply with Kokoro TTS. Voice activity detection with webrtcvad lets callers interrupt (barge-in). A FastAPI backend streams a live-monitoring dashboard over server-sent events, with Langfuse tracing.
+
+Retrieval is tenant-isolated in Qdrant. Documents are chunked by section, embedded with MiniLM, and the candidates are reranked with a cross-encoder (bge-reranker-v2-m3).$t$,
+  $t$The graph's entry node is the safety gate. It runs a three-layer emergency detector — deterministic keyword and phrase checks plus semantic similarity — before anything else, so an urgent call is escalated before any LLM call is made.
+
+Calls that pass the gate go to retrieval and answer drafting. A verification step then makes a second LLM call that checks the drafted answer against the retrieved context and may rewrite it. This is an LLM self-check, not a guarantee of faithfulness.$t$,
+  $t$Not formally evaluated yet.
+
+The repository includes voice-pipeline and safety test suites, and a RAGAS/DeepEval harness that exits with an error when faithfulness falls below a 0.80 threshold, so it is ready to run in CI. No recorded run is published yet, so no test or quality numbers are quoted here.$t$,
+  $t$- A prototype with two mock surgeries; it is not deployed and has not handled real patient calls.
+- The LiveKit worker is commented out of the Docker Compose setup.
+- The repository's evaluation API serves hard-coded placeholder scores when no recorded run exists. They are not measurements, and none of them are quoted here.
+- The verification step is a second LLM call, so it can share the first model's blind spots.$t$,
+  array['Python', 'FastAPI', 'LangGraph', 'LiveKit', 'Qdrant', 'Whisper', 'Kokoro TTS', 'Langfuse', 'Next.js'],
+  array['LangGraph', 'LiveKit', 'Qdrant', 'FastAPI'],
+  array['voice', 'retrieval', 'agents'],
+  'https://github.com/TaufeeqAi/Emma',
+  'Emergency detection is the graph''s entry node, so urgent calls escalate before any LLM call.'
+),
+-- KoyalAI (claims koyal-01 … koyal-08; koyal-09/10 appear only as limitations)
+(
+  'koyalai', 'published', false, 3, 'KoyalAI', 'Multilingual voice AI',
+  'A Hindi, English, and Hinglish voice pipeline with cross-lingual, tenant-isolated retrieval.',
+  $t$KoyalAI is a multilingual voice AI platform for Hindi, English, and Hinglish callers, built as a personal project with demo banking and e-commerce tenants. A LangGraph pipeline detects the caller's language on every utterance, applies guardrails, retrieves answers across languages with LaBSE embeddings, and handles inbound and outbound calls over LiveKit SIP, tested in a local, simulated environment.$t$,
+  'Personal project · 2026 · demo tenants, local and simulated calls only',
+  $t$Many callers in India switch between Hindi and English within a single conversation. A voice agent for them has to follow the language as it changes, find answers in documents that may be written in the other language, keep each business's data separate, and recognise distress in any of the three registers.$t$,
+  $t$- Follow the caller's language turn by turn rather than fixing it per call.
+- Retrieve across Hindi and English, so a question in one language can find a document written in the other.
+- Keep tenants isolated in retrieval.
+- Make cost and behaviour observable.$t$,
+  $t$Speech is transcribed and synthesised with Sarvam AI. Calls arrive and leave through LiveKit SIP, with handlers for inbound calls and an outbound dialer for campaigns. The configured language model is Llama 3.3 70B hosted on Groq.
+
+Retrieval uses LaBSE, a language-agnostic sentence encoder, with vectors in Qdrant and isolation per tenant, so a Hindi question can match an English document and each tenant searches only its own data.
+
+Prometheus collects metrics for a Grafana dashboard, Langfuse traces conversations, and Redis keeps per-tenant cost counters.$t$,
+  $t$The LangGraph pipeline combines language detection, NeMo input and output guardrails, a translation bridge, retrieval, and verification. The detected language is updated on every utterance, so the agent follows a caller who switches languages mid-call.
+
+A multilingual emergency detector recognises distress in Hindi, English, and Hinglish and answers with an escalation response in the caller's language.$t$,
+  $t$Cross-lingual retrieval is covered by 26 parametrized Hindi, English, and Hinglish tests and 3 tenant-isolation tests that target a live Qdrant instance rather than a mock.
+
+A 17-case multilingual safety evaluation is committed with its results; it is a small sample, not a benchmark. Answer-quality runs with RAGAS have not yet met their thresholds, so no quality numbers are claimed.$t$,
+  $t$- Calls have only been tested in a local, simulated environment; the SIP number is a placeholder.
+- Escalation stops at a spoken response: transfer to a human over SIP is not implemented.
+- Langfuse tracing and Redis cost counters cover the WebSocket path only, and the counters track cost without enforcing budgets.
+- RAGAS runs have not met their quality thresholds.
+- The application services are commented out of the Docker Compose file.
+- Most recent CI runs have failed.$t$,
+  array['Python', 'FastAPI', 'LangGraph', 'LiveKit', 'Sarvam AI', 'LaBSE', 'Qdrant', 'NeMo Guardrails', 'Redis', 'Prometheus', 'Grafana', 'Langfuse'],
+  array['LangGraph', 'LaBSE', 'Sarvam AI', 'LiveKit SIP'],
+  array['voice', 'retrieval', 'backend'],
+  'https://github.com/TaufeeqAi/koyal-ai',
+  'Cross-lingual, tenant-isolated retrieval has tests that target a live Qdrant instance, not a mock.'
+),
+-- Iris (claims iris-01 … iris-04, iris-06)
+(
+  'iris', 'published', false, 4, 'Iris', 'Multi-agent · MCP',
+  'LangGraph agents calling custom FastMCP servers for Discord, Telegram, finance, web search, and RAG.',
+  $t$Iris is a multi-agent platform where LangGraph agents call five custom FastMCP servers — Discord, Telegram, finance, web search, and RAG — over the Model Context Protocol. Agents are defined in JSON and created through a FastAPI backend and a Streamlit interface; every service runs in its own container, with Kubernetes manifests and a KinD deployment script.$t$,
+  'Personal project · 2025 · iterated across four repositories (v1–v4)',
+  $t$Agents become useful when they can act through tools, but every integration written directly into an agent is code that only that agent can use. The Model Context Protocol puts tools behind servers that any agent can discover and call. Iris explores that model end to end: several independent tool servers, agents assembled from configuration, and the services packaged to run separately.$t$,
+  '',
+  $t$Each integration is its own FastMCP server: Discord, Telegram, finance, web search, and a RAG server backed by ChromaDB with MiniLM embeddings. Agents connect to all of them through LangChain's MultiServerMCPClient.
+
+Agents are described in JSON configuration and created through a FastAPI backend, with a Streamlit interface on top. Each MCP server and the agent API is containerised. Kubernetes manifests define one Deployment per service, and a script deploys them to a local KinD cluster.$t$,
+  $t$A LangGraph agent loads the tools exposed by the MCP servers and runs a tool-calling loop: the model picks a tool, the call goes to the server that provides it, and the result comes back to the graph until the agent can answer.
+
+Version 3 adds an experimental marketplace MCP server through which one agent can delegate work to another.$t$,
+  $t$Not formally evaluated yet. The repositories contain no evaluation of agent behaviour or retrieval quality, so no quality numbers are claimed.$t$,
+  $t$- The Kubernetes manifests exist only in versions 1 and 2, with one replica per service.
+- In version 2, the in-cluster URLs from the agent to the MCP servers are broken.
+- Agent-to-agent delegation through the marketplace server is experimental.
+- There is no evaluation of agent behaviour.$t$,
+  array['Python', 'FastAPI', 'LangGraph', 'LangChain', 'FastMCP', 'ChromaDB', 'Streamlit', 'Docker', 'Kubernetes'],
+  array['LangGraph', 'FastMCP', 'Kubernetes', 'ChromaDB'],
+  array['agents', 'backend'],
+  'https://github.com/TaufeeqAi/Iris-v3',
+  'Five custom MCP servers — Discord, Telegram, finance, web search, and RAG — behind one LangGraph agent loop.'
+),
+-- Multi-Agentic PDF RAG (claims rag-01, rag-04, rag-06, rag-08)
+(
+  'pdf-rag', 'published', false, 5, 'Multi-Agentic PDF RAG', 'Retrieval',
+  'PDF question answering split into ingestion, embedding, retrieval, and answer agents, with source citations.',
+  $t$A FastAPI and Streamlit application for asking questions about PDF documents. The work is split into ingestion, embedding, retrieval, and answer agents built with Agno over Qdrant, and answers come with a Show Sources panel listing the file, page, snippet, and score behind them. The whole system runs with Docker Compose.$t$,
+  'Personal project · 2025',
+  $t$Answers drawn from documents are only useful if the reader can check them. A PDF question-answering tool needs to split documents into searchable pieces, find the right ones for a question, and show exactly where an answer came from.$t$,
+  '',
+  $t$A FastAPI backend handles uploads and questions, and a Streamlit front end provides the interface. The pipeline is split into agents built with Agno: an ingestion agent extracts and chunks PDF text, an embedding agent encodes chunks with SentenceTransformers into Qdrant, a retrieval agent finds the most relevant chunks, and an answer agent writes the response with a Groq-hosted Llama model. A shared context manager carries state between the steps.
+
+Docker Compose runs the system as three services.$t$,
+  $t$The agents run as a fixed, linear pipeline — ingestion, embedding, retrieval, answer — rather than choosing their own steps. Only the answer agent calls a language model; the other steps are deterministic, which keeps the pipeline predictable.
+
+The Show Sources panel in the interface lists each retrieved chunk with its file, page, snippet, and score, so an answer can be traced back to the text it used.$t$,
+  $t$Not formally evaluated yet. The repository has no evaluation code, so no retrieval-quality or latency numbers are claimed.$t$,
+  $t$- No evaluation of retrieval or answer quality.
+- The "agents" are pipeline stages with fixed order, not autonomous agents.
+- Answers depend on a single model call, with no verification step.$t$,
+  array['Python', 'FastAPI', 'Agno', 'Qdrant', 'SentenceTransformers', 'Streamlit', 'Docker'],
+  array['Agno', 'Qdrant', 'FastAPI', 'Streamlit'],
+  array['retrieval', 'agents'],
+  'https://github.com/TaufeeqAi/multi-agentic-rag-2.0',
+  'Answers show their sources: file, page, snippet, and score.'
+)
+on conflict (slug) do update set
+  -- Fill only what is still empty; never touch status, ordering, or edited text.
+  summary = case when public.projects.summary = '' then excluded.summary else public.projects.summary end,
+  ownership = case when public.projects.ownership = '' then excluded.ownership else public.projects.ownership end,
+  problem = case when public.projects.problem = '' then excluded.problem else public.projects.problem end,
+  goals = case when public.projects.goals = '' then excluded.goals else public.projects.goals end,
+  architecture = case
+    when public.projects.architecture = '' then excluded.architecture else public.projects.architecture
+  end,
+  workflow = case when public.projects.workflow = '' then excluded.workflow else public.projects.workflow end,
+  evaluation = case when public.projects.evaluation = '' then excluded.evaluation else public.projects.evaluation end,
+  limitations = case
+    when public.projects.limitations = '' then excluded.limitations else public.projects.limitations
+  end,
+  evidence_point = coalesce(public.projects.evidence_point, excluded.evidence_point);
+
+-- Which case study demonstrates which tool (rendered on the homepage and /about).
+insert into public.project_skills (project_id, skill_id)
+select p.id, s.id
+from (values
+  ('LangGraph', 'emma'), ('LangGraph', 'koyalai'), ('LangGraph', 'iris'),
+  ('LangChain', 'iris'),
+  ('Agno', 'pdf-rag'),
+  ('MCP / FastMCP', 'agent-compute-fabric'), ('MCP / FastMCP', 'iris'),
+  ('Firecracker', 'agent-compute-fabric'),
+  ('NeMo Guardrails', 'koyalai'),
+  ('LiveKit', 'emma'), ('LiveKit', 'koyalai'),
+  ('Whisper', 'emma'),
+  ('Kokoro TTS', 'emma'),
+  ('Sarvam AI', 'koyalai'),
+  ('Qdrant', 'emma'), ('Qdrant', 'koyalai'), ('Qdrant', 'pdf-rag'),
+  ('ChromaDB', 'iris'),
+  ('SentenceTransformers', 'pdf-rag'),
+  ('LaBSE', 'koyalai'),
+  ('Cross-encoder reranking', 'emma'),
+  ('Python', 'agent-compute-fabric'), ('Python', 'emma'), ('Python', 'koyalai'), ('Python', 'iris'),
+  ('Python', 'pdf-rag'),
+  ('Rust', 'agent-compute-fabric'),
+  ('FastAPI', 'emma'), ('FastAPI', 'koyalai'), ('FastAPI', 'iris'), ('FastAPI', 'pdf-rag'),
+  ('Docker', 'iris'), ('Docker', 'pdf-rag'),
+  ('Kubernetes (KinD)', 'iris'),
+  ('Redis', 'koyalai'),
+  ('Langfuse', 'emma'), ('Langfuse', 'koyalai'),
+  ('Prometheus / Grafana', 'koyalai'),
+  ('RAGAS / DeepEval', 'emma')
+) as v (skill_name, project_slug)
+join public.skills s on s.name = v.skill_name
+join public.projects p on p.slug = v.project_slug
+on conflict (project_id, skill_id) do nothing;

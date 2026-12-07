@@ -1,9 +1,15 @@
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "../../lib/supabase/database.types";
-import { E2E_ADMIN, E2E_VISITOR, resolveLocalSupabase } from "./support/local-supabase";
+import {
+  E2E_ADMIN,
+  E2E_DRAFT_SLUG,
+  E2E_VISITOR,
+  resolveLocalSupabase,
+} from "./support/local-supabase";
 
 /**
- * Provisions the two local test accounts: one admin, one signed-in non-admin.
+ * Provisions the two local test accounts (one admin, one signed-in non-admin) and
+ * a draft project that public pages must never show.
  * Idempotent: existing accounts get their password reset and their admin row fixed.
  */
 export default async function globalSetup(): Promise<void> {
@@ -55,4 +61,13 @@ export default async function globalSetup(): Promise<void> {
 
   const revoked = await supabase.from("admin_users").delete().eq("user_id", visitorId);
   if (revoked.error) throw new Error(`[e2e] revoking visitor failed: ${revoked.error.message}`);
+
+  const draft = await supabase
+    .from("projects")
+    .upsert(
+      { slug: E2E_DRAFT_SLUG, title: "E2E draft project", status: "draft" },
+      { onConflict: "slug" },
+    );
+  if (draft.error)
+    throw new Error(`[e2e] creating the draft fixture failed: ${draft.error.message}`);
 }
