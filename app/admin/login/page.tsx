@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "Sign in" };
  * and again inside the boundary would swap it out and drop anything typed or
  * autofilled before the swap.)
  */
-export default function AdminLoginPage() {
+export default function AdminLoginPage({ searchParams }: PageProps<"/admin/login">) {
   return (
     <main
       id="main"
@@ -22,18 +22,36 @@ export default function AdminLoginPage() {
       <p className="text-accent font-mono text-xs tracking-[0.16em] uppercase">Admin</p>
       <h1 className="mt-3 text-3xl font-semibold">Sign in</h1>
       <Suspense fallback={null}>
-        <SessionNotice />
+        <SessionNotice searchParams={searchParams} />
       </Suspense>
       <LoginForm />
     </main>
   );
 }
 
-/** Admins skip the form; a signed-in non-admin is told why they are here. */
-async function SessionNotice() {
+/**
+ * Admins skip the form; a signed-in non-admin is told why they are here, and
+ * someone whose session ended at the code step is told to sign in again.
+ */
+async function SessionNotice({
+  searchParams,
+}: {
+  searchParams: PageProps<"/admin/login">["searchParams"];
+}) {
   const state = await getAdminSessionState();
   if (state.status === "admin") redirect("/admin");
-  if (state.status === "signed-out") return null;
+  if (state.status === "needs-second-factor") redirect("/admin/two-factor");
+  if (state.status === "signed-out") {
+    const { error } = await searchParams;
+    return error === "session-ended" ? (
+      <p
+        role="status"
+        className="border-border bg-surface text-text-muted mt-8 rounded-[var(--radius-card)] border p-4 text-sm"
+      >
+        Your sign-in ended before the code was checked. Sign in again.
+      </p>
+    ) : null;
+  }
 
   return (
     <div

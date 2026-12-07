@@ -1,0 +1,367 @@
+import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
+import { createClient } from "@supabase/supabase-js";
+import type { Database, Json } from "../../lib/supabase/database.types";
+import { signInAsAdmin } from "./support/admin";
+import { E2E_CMS_ADMIN, resolveLocalSupabase } from "./support/local-supabase";
+
+/**
+ * The CMS end to end, through the admin UI only: a project goes from draft to
+ * published and back with the public site following each step, and new
+ * education, skills and experience appear on the public pages. One sign-in for
+ * the whole file (auth is rate limited per IP), so the tests run in order.
+ * Everything created here is named "E2E …" or "e2e-…" and removed again.
+ */
+const local = resolveLocalSupabase();
+test.skip(!local, "Needs the local Supabase stack: run `pnpm db:start` first.");
+// Each test walks a whole workflow, polling public pages as it goes.
+test.describe.configure({ mode: "serial", timeout: 120_000 });
+
+const RUN = Date.now().toString(36);
+const PROJECT = `E2E CMS project ${RUN}`;
+const SLUG = `e2e-cms-project-${RUN}`;
+const PNG_1X1 = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=",
+  "base64",
+);
+
+let page: Page;
+/** Settings and the résumé the tests may touch, restored exactly afterwards. */
+let originalSettings: { key: string; value_json: Json }[] = [];
+let originalResume: string | null | undefined;
+
+const service = () =>
+  createClient<Database>(local!.url, local!.secretKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+
+/** Admin pages stay mounted while hidden (Activity), so only visible fields count. */
+const field = (label: string) => page.getByLabel(label).filter({ visible: true });
+// The newest toast: an earlier one with the same text may still be on screen.
+const toast = (text: string) =>
+  page.getByText(text, { exact: true }).filter({ visible: true }).last();
+
+async function confirmDialog(trigger: string, confirm: string) {
+  await page.getByRole("button", { name: trigger, exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: confirm, exact: true }).click();
+}
+
+/** Public pages are cached; after a change they follow within a few seconds. */
+async function expectPublic(
+  request: APIRequestContext,
+  path: string,
+  check: (status: number, html: string) => void,
+) {
+  await expect(async () => {
+    const response = await request.get(path);
+    check(response.status(), await response.text());
+  }).toPass({ timeout: 20_000, intervals: [500, 1_000, 2_000] });
+}
+
+test.beforeAll(async ({ browser }) => {
+  const db = service();
+  originalSettings = (await db.from("site_settings").select("key, value_json")).data ?? [];
+  const { data: profile } = await db
+    .from("profile")
+    .select("resume_path")
+    .eq("id", 1)
+    .maybeSingle();
+  originalResume = profile ? profile.resume_path : undefined;
+  page = await browser.newPage();
+  await signInAsAdmin(page, E2E_CMS_ADMIN);
+});
+
+test.afterAll(async () => {
+  await page?.close();
+  // Safety net for a failed run; the tests clean up through the UI themselves.
+  const db = service();
+  await db.from("projects").delete().like("slug", `e2e-cms-project-${RUN}%`);
+  await db.from("education").delete().like("qualification", `E2E Qualification ${RUN}%`);
+  await db.from("skill_categories").delete().like("name", `E2E Group ${RUN}%`);
+  await db.from("experience").delete().like("role_title", `E2E Role ${RUN}%`);
+  const { data: files } = await db.storage.from("project-media").list("", {
+    search: `cover-e2e-cover-${RUN}`,
+  });
+  const leftovers = (files ?? []).map((file) => file.name);
+  if (leftovers.length > 0) await db.storage.from("project-media").remove(leftovers);
+  await db.from("social_links").delete().like("label", `E2E Link ${RUN}%`);
+  for (const key of ["sections", "contact"]) {
+    const original = originalSettings.find((row) => row.key === key);
+    if (original) await db.from("site_settings").upsert(original);
+    else await db.from("site_settings").delete().eq("key", key);
+  }
+  if (originalResume !== undefined) {
+    await db.from("profile").update({ resume_path: originalResume }).eq("id", 1);
+  }
+  const { data: resumes } = await db.storage
+    .from("site-assets")
+    .list("", { search: `resume-e2e-resume-${RUN}` });
+  const stray = (resumes ?? []).map((file) => file.name);
+  if (stray.length > 0) await db.storage.from("site-assets").remove(stray);
+});
+
+test("a project goes from draft to published, live edits, and back", async ({ request }) => {
+  // Create: a private draft, opened in the editor.
+  await page.goto("/admin/projects/new");
+  await field("Title").fill(PROJECT);
+  await page.getByRole("button", { name: "Create draft" }).click();
+  await expect(page).toHaveURL(/\/admin\/projects\/[0-9a-f-]{36}$/);
+  const editorUrl = page.url();
+  await expect(page.getByRole("heading", { level: 1, name: PROJECT })).toBeVisible();
+  expect((await request.get(`/projects/${SLUG}`)).status()).toBe(404);
+
+  // Publishing needs the required fields first.
+  await expect(page.getByRole("button", { name: "Publish…" })).toBeDisabled();
+  await field("Category").fill("Agentic AI");
+  await field("Ownership").fill("Solo project");
+  await field("Tagline").fill(`First tagline ${RUN}`);
+  await field("Summary").fill("An end-to-end test project.");
+  await field("Problem and context").fill("Checking the CMS works.");
+  await field("Architecture").fill("A browser, the app and the database.");
+  await field("Evaluation and evidence").fill("Not formally evaluated yet.");
+  await field("Limitations").fill("Exists only during the test run.");
+  await field("Add to Technologies").fill("Playwright");
+  await field("Add to Technologies").press("Enter");
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await expect(toast("Draft saved.")).toBeVisible();
+
+  // Private preview renders the case study for the admin only.
+  await page.getByRole("link", { name: "Preview" }).click();
+  await expect(page).toHaveURL(`${editorUrl}/preview`);
+  await expect(page.getByRole("heading", { level: 1, name: PROJECT })).toBeVisible();
+  await expect(page.getByText(`First tagline ${RUN}`).first()).toBeVisible();
+  expect((await request.get(`/projects/${SLUG}`)).status()).toBe(404);
+  await page.getByRole("link", { name: "Back to the editor" }).click();
+  await expect(page).toHaveURL(editorUrl);
+
+  // Publish: the public page appears.
+  await confirmDialog("Publish…", "Publish");
+  await expect(toast("Published. The case study is live.")).toBeVisible();
+  await expectPublic(request, `/projects/${SLUG}`, (status, html) => {
+    expect(status).toBe(200);
+    expect(html).toContain(`First tagline ${RUN}`);
+  });
+
+  // Editing a published case study updates the live page, no deploy needed.
+  await field("Tagline").fill(`Second tagline ${RUN}`);
+  await page.getByRole("button", { name: "Save and update live page" }).click();
+  await expect(toast("Saved. The live case study is updated.")).toBeVisible();
+  await expectPublic(request, `/projects/${SLUG}`, (status, html) => {
+    expect(status).toBe(200);
+    expect(html).toContain(`Second tagline ${RUN}`);
+  });
+
+  // A cover upload goes straight to Storage, then shows as in use in the library.
+  const cover = page.getByRole("region", { name: "Cover image" });
+  // exact: the upload form's own name ("Upload cover image") contains the words too.
+  await cover.getByLabel("Cover image", { exact: true }).setInputFiles({
+    name: `e2e-cover-${RUN}.png`,
+    mimeType: "image/png",
+    buffer: PNG_1X1,
+  });
+  await cover.getByLabel("Alt text").fill("E2E cover");
+  await cover.getByRole("button", { name: "Upload cover" }).click();
+  await expect(toast("Cover image saved.")).toBeVisible();
+  await expect(cover.getByRole("img", { name: "E2E cover" })).toBeVisible();
+
+  await page.goto("/admin/media");
+  const fileRow = page
+    .getByRole("listitem")
+    .filter({ hasText: `Cover of “${PROJECT}”` })
+    .filter({ has: page.getByRole("button", { name: "Delete…" }) });
+  await expect(fileRow).toHaveCount(1);
+  await expect(fileRow.getByRole("button", { name: "Delete…" })).toBeDisabled();
+
+  // Unpublish: the page is gone again.
+  await page.goto(editorUrl);
+  await confirmDialog("Unpublish…", "Unpublish");
+  await expect(toast("Unpublished. It's a private draft again.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Publish…" })).toBeVisible();
+  await expectPublic(request, `/projects/${SLUG}`, (status) => expect(status).toBe(404));
+
+  // Archive, restore, then delete for good (with its files).
+  await confirmDialog("Archive…", "Archive");
+  await expect(toast("Archived. It's hidden everywhere until you restore it.")).toBeVisible();
+  await page.getByRole("button", { name: "Restore as draft" }).click();
+  await expect(toast("Restored as a draft.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Publish…" })).toBeVisible();
+  await confirmDialog("Delete…", "Delete project");
+  await expect(page).toHaveURL(/\/admin\/projects$/);
+  await expect(toast(`“${PROJECT}” was deleted.`)).toBeVisible();
+  await expect(page.getByRole("link", { name: PROJECT })).toHaveCount(0);
+
+  await page.goto("/admin/media");
+  await expect(page.getByText(`cover-e2e-cover-${RUN}`).filter({ visible: true })).toHaveCount(0);
+});
+
+test("new education and skills appear on the About page", async ({ request }) => {
+  const qualification = `E2E Qualification ${RUN}`;
+  const group = `E2E Group ${RUN}`;
+  const tool = `E2E Tool ${RUN}`;
+
+  await page.goto("/admin/education");
+  const addEducation = page.getByRole("region", { name: "Add a qualification" });
+  // A textbox: the form's own name ("Add a qualification") would match a plain label search.
+  await addEducation.getByRole("textbox", { name: "Qualification" }).fill(qualification);
+  await addEducation.getByLabel("Institution").fill("E2E University");
+  await addEducation.getByRole("button", { name: "Add qualification" }).click();
+  await expect(toast("Added. It's on the About page and the résumé.")).toBeVisible();
+
+  await page.goto("/admin/skills");
+  const addGroup = page.getByRole("region", { name: "Add a group" });
+  await addGroup.getByLabel("Group name").fill(group);
+  await addGroup.getByRole("button", { name: "Add group" }).click();
+  await expect(toast(`Group “${group}” added. Add its tools next.`)).toBeVisible();
+  const addTool = page.getByRole("form", { name: `Add a tool to ${group}` });
+  await addTool.getByLabel("Tool or skill").fill(tool);
+  await addTool.getByRole("button", { name: "Add tool" }).click();
+  await expect(toast(`“${tool}” added.`)).toBeVisible();
+
+  await expectPublic(request, "/about", (status, html) => {
+    expect(status).toBe(200);
+    expect(html).toContain(qualification);
+    expect(html).toContain(tool);
+  });
+
+  // Clean up through the UI; the About page follows.
+  const groupSection = page.getByRole("region", { name: group });
+  await groupSection.getByRole("button", { name: "Delete group…" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Delete group and tools" }).click();
+  await expect(toast(`Group “${group}” and its tools were deleted.`)).toBeVisible();
+
+  await page.goto("/admin/education");
+  const row = page
+    .getByRole("listitem")
+    .filter({ hasText: qualification })
+    .filter({ has: page.getByRole("button", { name: "Delete…" }) });
+  await row.getByRole("button", { name: "Delete…" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Delete entry" }).click();
+  await expect(toast(`“${qualification}” was deleted.`)).toBeVisible();
+
+  await expectPublic(request, "/about", (_status, html) => {
+    expect(html).not.toContain(qualification);
+    expect(html).not.toContain(tool);
+  });
+});
+
+test("a published role shows the Experience page once it's switched on", async ({ request }) => {
+  const role = `E2E Role ${RUN}`;
+
+  await page.goto("/admin/experience/new");
+  await field("Role title").fill(role);
+  await field("Organisation").fill("E2E Labs");
+  await field("Start date").fill("2024-01-15");
+  await field("This is my current role").check();
+  await expect(field("End date")).toBeDisabled();
+  await field("Status").selectOption("published");
+  await page.getByRole("button", { name: "Add role" }).click();
+  await expect(page).toHaveURL(/\/admin\/experience$/);
+  await expect(toast("Role added. It's on the Experience page.")).toBeVisible();
+
+  await page.goto("/admin/settings");
+  const pages = page.getByRole("region", { name: "Pages", exact: true });
+  const switchedOn = await pages.getByLabel("Show the Experience page").isChecked();
+  if (!switchedOn) {
+    await pages.getByLabel("Show the Experience page").check();
+    await pages.getByRole("button", { name: "Save pages" }).click();
+    await expect(
+      toast("Experience page switched on. It appears once a role is published."),
+    ).toBeVisible();
+  }
+
+  await expectPublic(request, "/experience", (status, html) => {
+    expect(status).toBe(200);
+    expect(html).toContain(role);
+  });
+  await expectPublic(request, "/", (_status, html) => {
+    expect(html).toContain('href="/experience"');
+  });
+
+  // Put everything back as it was.
+  await page.goto("/admin/experience");
+  const row = page
+    .getByRole("listitem")
+    .filter({ hasText: role })
+    .filter({ has: page.getByRole("button", { name: "Delete…" }) });
+  await row.getByRole("button", { name: "Delete…" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Delete role" }).click();
+  await expect(toast(`“${role}” was deleted.`)).toBeVisible();
+  if (!switchedOn) {
+    await page.goto("/admin/settings");
+    await pages.getByLabel("Show the Experience page").uncheck();
+    await pages.getByRole("button", { name: "Save pages" }).click();
+    await expect(toast("Experience page switched off.")).toBeVisible();
+  }
+});
+
+test("links, page text and the résumé PDF reach the public pages", async ({ request }) => {
+  const label = `E2E Link ${RUN}`;
+  const address = `https://example.com/e2e-${RUN}`;
+
+  // A new link shows on the Contact page, can move up the list, and goes again.
+  await page.goto("/admin/social-links");
+  const addLink = page.getByRole("region", { name: "Add a link" });
+  await addLink.getByRole("textbox", { name: "Label" }).fill(label);
+  await addLink.getByRole("textbox", { name: "Address" }).fill(address);
+  await addLink.getByRole("button", { name: "Add link" }).click();
+  await expect(toast(`“${label}” added.`)).toBeVisible();
+  await expectPublic(request, "/contact", (_status, html) => expect(html).toContain(address));
+
+  const links = page.getByRole("list", { name: "Links in page order" }).getByRole("listitem");
+  const moveUp = page.getByRole("button", { name: `Move “${label}” up` });
+  if (await moveUp.isEnabled()) {
+    await moveUp.click();
+    await expect(toast(`Moved “${label}” up.`)).toBeVisible();
+    await expect(links.last()).not.toContainText(label);
+  }
+  const row = links.filter({ hasText: label });
+  await row.getByRole("button", { name: "Delete…" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Delete link" }).click();
+  await expect(toast(`“${label}” was deleted.`)).toBeVisible();
+  await expectPublic(request, "/contact", (_status, html) => expect(html).not.toContain(address));
+
+  // The Contact page heading is site text: change it, then put it back.
+  await page.goto("/admin/settings");
+  const contact = page.getByRole("region", { name: "Contact page", exact: true });
+  const heading = contact.getByRole("textbox", { name: "Heading" });
+  const originalHeading = await heading.inputValue();
+  await heading.fill(`E2E heading ${RUN}`);
+  await contact.getByRole("button", { name: "Save contact page" }).click();
+  await expect(toast("Contact page text saved.")).toBeVisible();
+  await expectPublic(request, "/contact", (_status, html) =>
+    expect(html).toContain(`E2E heading ${RUN}`),
+  );
+  await heading.fill(originalHeading);
+  await contact.getByRole("button", { name: "Save contact page" }).click();
+  await expectPublic(request, "/contact", (_status, html) =>
+    expect(html).not.toContain(`E2E heading ${RUN}`),
+  );
+
+  // Saving the profile unchanged works (and changes nothing).
+  await page.goto("/admin/profile");
+  if ((await page.getByRole("button", { name: "Save profile" }).count()) > 0) {
+    await page.getByRole("button", { name: "Save profile" }).click();
+    await expect(toast("Profile saved.")).toBeVisible();
+  }
+
+  // The résumé PDF, only when none is set: the test never replaces a real one.
+  const resume = page.getByRole("region", { name: "Résumé PDF", exact: true });
+  const canUpload = (await resume.getByRole("button", { name: "Upload PDF" }).count()) > 0;
+  if (canUpload) {
+    await resume.getByLabel("Résumé PDF", { exact: true }).setInputFiles({
+      name: `e2e-resume-${RUN}.pdf`,
+      mimeType: "application/pdf",
+      buffer: Buffer.from("%PDF-1.4\n%%EOF\n"),
+    });
+    await resume.getByRole("button", { name: "Upload PDF" }).click();
+    await expect(toast("Résumé PDF saved. The download link now serves it.")).toBeVisible();
+    await expectPublic(request, "/resume", (_status, html) =>
+      expect(html).toContain(`resume-e2e-resume-${RUN}`),
+    );
+    await resume.getByRole("button", { name: "Remove PDF…" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Remove PDF" }).click();
+    await expect(toast("Résumé PDF removed.")).toBeVisible();
+    await expectPublic(request, "/resume", (_status, html) =>
+      expect(html).not.toContain(`resume-e2e-resume-${RUN}`),
+    );
+  }
+});

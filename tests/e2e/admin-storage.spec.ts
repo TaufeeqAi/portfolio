@@ -1,6 +1,11 @@
 import { expect, test } from "@playwright/test";
-import { createClient } from "@supabase/supabase-js";
-import { E2E_ADMIN, E2E_VISITOR, resolveLocalSupabase } from "./support/local-supabase";
+import { signedInClient } from "./support/admin";
+import {
+  E2E_DRAFT_SLUG,
+  E2E_STORAGE_ADMIN,
+  E2E_VISITOR,
+  resolveLocalSupabase,
+} from "./support/local-supabase";
 
 /**
  * The Storage service enforces bucket MIME types and size limits and serves public URLs,
@@ -8,6 +13,8 @@ import { E2E_ADMIN, E2E_VISITOR, resolveLocalSupabase } from "./support/local-su
  */
 const local = resolveLocalSupabase();
 test.skip(!local, "Needs the local Supabase stack: run `pnpm db:start` first.");
+// One admin for this file; its sign-ins mustn't overlap (see support/local-supabase.ts).
+test.describe.configure({ mode: "serial" });
 
 const BUCKET = "project-media";
 const PNG_1X1 = Buffer.from(
@@ -16,17 +23,10 @@ const PNG_1X1 = Buffer.from(
 );
 const uniquePath = (label: string) => `e2e/${Date.now()}-${label}.png`;
 
-async function signedInClient(email: string, password: string) {
-  const client = createClient(local!.url, local!.publishableKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-  const { error } = await client.auth.signInWithPassword({ email, password });
-  if (error) throw new Error(`sign-in failed for ${email}: ${error.message}`);
-  return client;
-}
+const signedInAdmin = () => signedInClient(E2E_STORAGE_ADMIN, { secondFactor: true });
 
 test("admin uploads are served by public URL; type and size limits hold", async ({ request }) => {
-  const admin = await signedInClient(E2E_ADMIN.email, E2E_ADMIN.password);
+  const admin = await signedInAdmin();
   const bucket = admin.storage.from(BUCKET);
   const path = uniquePath("probe");
 
@@ -56,9 +56,38 @@ test("admin uploads are served by public URL; type and size limits hold", async 
 });
 
 test("a signed-in non-admin cannot upload", async () => {
-  const visitor = await signedInClient(E2E_VISITOR.email, E2E_VISITOR.password);
+  const visitor = await signedInClient(E2E_VISITOR);
   const { error } = await visitor.storage
     .from(BUCKET)
     .upload(uniquePath("visitor"), PNG_1X1, { contentType: "image/png" });
   expect(error).not.toBeNull();
+});
+
+test("a file a page uses can't be deleted until the page lets go of it", async ({ request }) => {
+  const admin = await signedInAdmin();
+  const bucket = admin.storage.from(BUCKET);
+  const path = uniquePath("cover");
+  const publicUrl = bucket.getPublicUrl(path).data.publicUrl;
+  expect((await bucket.upload(path, PNG_1X1, { contentType: "image/png" })).error).toBeNull();
+
+  const setCover = (cover: string | null) =>
+    admin
+      .from("projects")
+      .update({ cover_path: cover, cover_alt: cover ? "E2E cover" : null })
+      .eq("slug", E2E_DRAFT_SLUG)
+      .select("id");
+  try {
+    expect((await setCover(path)).data).toHaveLength(1);
+    const refused = await bucket.remove([path]);
+    expect(refused.data ?? []).toEqual([]);
+    expect((await request.get(publicUrl)).status()).toBe(200);
+
+    expect((await setCover(null)).data).toHaveLength(1);
+    const removed = await bucket.remove([path]);
+    expect(removed.data?.map((object) => object.name)).toEqual([path]);
+    expect((await request.get(publicUrl)).status()).not.toBe(200);
+  } finally {
+    await setCover(null);
+    await bucket.remove([path]);
+  }
 });

@@ -20,9 +20,17 @@ export default defineConfig({
   globalTeardown: "./tests/e2e/global-teardown.ts",
   use: { baseURL, trace: "on-first-retry" },
   projects: [
-    { name: "desktop", use: { ...devices["Desktop Chrome"] } },
+    { name: "desktop", use: { ...devices["Desktop Chrome"] }, testIgnore: /admin-cms\.spec\.ts/ },
     // Auth flows don't depend on the viewport; keep sign-ins under the auth rate limit.
     { name: "mobile", use: { ...devices["Pixel 7"] }, testIgnore: /admin-.*\.spec\.ts/ },
+    // The CMS spec publishes and edits content that the public specs count and read,
+    // so it runs once they are done.
+    {
+      name: "cms",
+      use: { ...devices["Desktop Chrome"] },
+      testMatch: /admin-cms\.spec\.ts/,
+      dependencies: ["desktop", "mobile"],
+    },
   ],
   webServer: {
     command: `pnpm build && pnpm exec next start -p ${PORT}`,

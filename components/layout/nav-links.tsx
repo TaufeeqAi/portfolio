@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { site } from "@/lib/site";
+import type { NavItem } from "@/lib/content/navigation";
 
 function isActive(pathname: string | null, href: string): boolean {
   return pathname !== null && (pathname === href || pathname.startsWith(`${href}/`));
@@ -13,10 +13,10 @@ function isActive(pathname: string | null, href: string): boolean {
  * section (decision D1); everywhere else it opens /projects.
  * `pathname` null renders neutral links (no active state).
  */
-export function NavList({ pathname }: { pathname: string | null }) {
+export function NavList({ items, pathname }: { items: NavItem[]; pathname: string | null }) {
   return (
     <ul className="flex items-center gap-7">
-      {site.nav.map((item) => {
+      {items.map((item) => {
         const active = isActive(pathname, item.href);
         const href = pathname === "/" && item.href === "/projects" ? "/#work" : item.href;
         return (
@@ -35,6 +35,6 @@ export function NavList({ pathname }: { pathname: string | null }) {
   );
 }
 
-export function NavLinks() {
-  return <NavList pathname={usePathname()} />;
+export function NavLinks({ items }: { items: NavItem[] }) {
+  return <NavList items={items} pathname={usePathname()} />;
 }

@@ -162,7 +162,8 @@ select is((select name from public.profile), 'FX Profile', 'non-admin profile up
 -- Admin
 -- ---------------------------------------------------------------------------
 set local role authenticated;
-set local request.jwt.claims to '{"sub": "00000000-0000-4000-8000-00000000a001", "role": "authenticated"}';
+-- An admin session is aal2: signed in with a password AND a second factor.
+set local request.jwt.claims to '{"sub": "00000000-0000-4000-8000-00000000a001", "role": "authenticated", "aal": "aal2"}';
 
 select results_eq(
   $$ select slug from public.projects where slug like 'fx-%' order by slug $$,

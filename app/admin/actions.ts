@@ -23,7 +23,9 @@ export async function signIn(_previous: SignInState, formData: FormData): Promis
   // One generic message: never reveal whether the account exists.
   if (error) return { error: "That email and password combination didn't work." };
 
-  redirect("/admin");
+  // A password is only the first step: the code prompt sends admins on to the
+  // dashboard once a second factor is verified, and anyone else back here.
+  redirect("/admin/two-factor");
 }
 
 export async function signOut(): Promise<void> {

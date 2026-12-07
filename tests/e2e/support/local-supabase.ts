@@ -7,11 +7,28 @@ import { execSync } from "node:child_process";
 export type LocalSupabase = { url: string; publishableKey: string; secretKey: string };
 
 // Local-only accounts, created by global-setup.ts in the local stack.
-export const E2E_ADMIN = {
+export type E2EAccount = { email: string; password: string };
+
+/**
+ * One admin per spec file. Supabase Auth ends an account's password-only
+ * sessions whenever another of its sessions completes the code step, so specs
+ * running in parallel must not share an admin.
+ */
+export const E2E_ADMIN: E2EAccount = {
   email: "e2e-admin@portfolio.test",
   password: "local-only-e2e-admin-password",
 };
-export const E2E_VISITOR = {
+export const E2E_STORAGE_ADMIN: E2EAccount = {
+  email: "e2e-storage-admin@portfolio.test",
+  password: "local-only-e2e-storage-admin-password",
+};
+export const E2E_CMS_ADMIN: E2EAccount = {
+  email: "e2e-cms-admin@portfolio.test",
+  password: "local-only-e2e-cms-admin-password",
+};
+export const E2E_ADMINS = [E2E_ADMIN, E2E_STORAGE_ADMIN, E2E_CMS_ADMIN];
+
+export const E2E_VISITOR: E2EAccount = {
   email: "e2e-visitor@portfolio.test",
   password: "local-only-e2e-visitor-password",
 };

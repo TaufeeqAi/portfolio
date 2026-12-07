@@ -34,6 +34,30 @@ hosted account works under `pnpm dev`, not under `pnpm dev:local`. For local sig
 account once with `pnpm admin:password <email> --local`, then run `pnpm admin:grant <email> --local`.
 If you forget the hosted password, `pnpm admin:password <email>` sets a new one (no email needed).
 
+Admin access has two steps: the password, then a 6-digit code from an authenticator app
+(1Password, Google Authenticator, Microsoft Authenticator…). The first sign-in on each project (local
+and hosted are separate) shows a QR code to set the app up. If you lose the app,
+`pnpm admin:reset-2fa <email>` (add `--local` for the local stack) removes it, and the next sign-in
+sets up a new one.
+
+## Managing content
+
+Everything public is edited at `/admin`; no code changes or redeploys:
+
+| Section      | What it edits                                                                                      |
+| ------------ | -------------------------------------------------------------------------------------------------- |
+| Projects     | Case studies: draft, private preview, publish checklist, publish/unpublish, archive, delete, order |
+| Profile      | Name, headline, bio, contact email, interests, photo, résumé PDF                                   |
+| Experience   | Roles (draft/published/archived). The page appears once switched on in Settings and a role is live |
+| Education    | Qualifications, shown on About and the résumé                                                      |
+| Skills       | Focus groups and their tools; link tools to case studies in each project's editor                  |
+| Social links | Footer, Contact and résumé links                                                                   |
+| Media        | Every uploaded file and where it's used; unused files can be deleted                               |
+| Settings     | Homepage introduction, the Experience page switch, search description, Contact page text           |
+
+Saving refreshes the affected public pages straight away (cache tags). Images and the résumé upload
+directly to Supabase Storage; a file a page still uses can't be deleted.
+
 ## Scripts
 
 | Script                         | Purpose                                                                                                                                                     |
@@ -57,12 +81,14 @@ If you forget the hosted password, `pnpm admin:password <email>` sets a new one 
 | `pnpm db:dump`                 | Back up the hosted database to `backups/` (gitignored)                                                                                                      |
 | `pnpm admin:grant`             | List, grant or revoke admin access (`--local` for the local stack)                                                                                          |
 | `pnpm admin:password`          | Set a new password at a hidden prompt and sign out every session (`--local` also creates the account if it's missing)                                       |
+| `pnpm admin:reset-2fa`         | Remove an account's authenticator and sign out every session, after a lost phone (`--local` for the local stack)                                            |
 | `pnpm check:hosted`            | Probe the hosted project with the publishable key only                                                                                                      |
 
 **End-to-end tests** build the app on port 3100. They need the local stack: the build runs against
-it, and global setup adds two throwaway accounts and a draft project (removed again afterwards).
-Without the stack, every test that needs it is skipped. This overwrites `.next`, so run `pnpm build`
-again before `pnpm start`.
+it, and global setup adds throwaway accounts (an admin per admin spec, each with its own
+authenticator, and a non-admin) and a draft project. Content the CMS tests create is named "E2E …"
+and removed again, and the Experience switch is put back as it was. Without the stack, every test
+that needs it is skipped. This overwrites `.next`, so run `pnpm build` again before `pnpm start`.
 
 ## Content and builds
 
@@ -88,9 +114,9 @@ the [security model](docs/security-model.md).
 
 ```text
 app/(public)/      public routes (home, work, case studies, about, experience, résumé, contact, privacy)
-app/admin/         admin sign-in and dashboard (Phase 4); the CMS arrives in Phase 6
-components/        layout, home, projects, content, ui
-lib/               site config, content (queries, mappers, slug gate), projects, seo, supabase, utils
+app/admin/         sign-in, the two-step code prompt, and the CMS under (portal)/
+components/        layout, home, projects, content, ui, admin
+lib/               site config, content (queries, mappers, slug gate), admin (validation, uploads), seo, supabase, utils
 supabase/          config, migrations (schema, RLS, storage), seed, pgTAP tests
 scripts/           database and admin scripts (run with Node's built-in TypeScript support)
 tests/             unit, integration, e2e

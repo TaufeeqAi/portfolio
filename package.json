@@ -24,6 +24,7 @@
     "db:dump": "node scripts/db-dump.mts",
     "admin:grant": "node scripts/grant-admin.mts",
     "admin:password": "node scripts/admin-password.mts",
+    "admin:reset-2fa": "node scripts/admin-reset-2fa.mts",
     "check:hosted": "node scripts/check-hosted.mts",
     "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm build",
     "verify": "pnpm format:check && pnpm typecheck && pnpm lint && pnpm test && pnpm db:start && pnpm db:test && pnpm db:lint && pnpm test:e2e && pnpm build && pnpm check:hosted"

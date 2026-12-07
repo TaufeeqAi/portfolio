@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { buildNavItems, isExperienceShown } from "@/lib/content/navigation";
+import { getPublishedExperience, getSiteSettings } from "@/lib/content/queries";
 import { site } from "@/lib/site";
 import { Container } from "@/components/ui/container";
 import { MobileMenu } from "./mobile-menu";
@@ -19,9 +21,12 @@ function NodeMark() {
 
 /**
  * Sticky site header. `highlightActive` is off on pages served for a different
- * URL (the 404 page), where the server can't know the browser's path.
+ * URL (the 404 page), where the server can't know the browser's path. The
+ * links come from cached content, so a settings change updates every page.
  */
-export function SiteHeader({ highlightActive = true }: { highlightActive?: boolean }) {
+export async function SiteHeader({ highlightActive = true }: { highlightActive?: boolean }) {
+  const [settings, experience] = await Promise.all([getSiteSettings(), getPublishedExperience()]);
+  const items = buildNavItems(isExperienceShown(settings.sections.experience, experience.length));
   return (
     <header className="border-border bg-bg/85 sticky top-0 z-40 border-b backdrop-blur-md">
       <Container className="flex h-[72px] items-center justify-between gap-6">
@@ -35,11 +40,11 @@ export function SiteHeader({ highlightActive = true }: { highlightActive?: boole
         <div className="flex items-center gap-2 md:gap-8">
           <nav aria-label="Primary" className="hidden md:block">
             {highlightActive ? (
-              <Suspense fallback={<NavList pathname={null} />}>
-                <NavLinks />
+              <Suspense fallback={<NavList items={items} pathname={null} />}>
+                <NavLinks items={items} />
               </Suspense>
             ) : (
-              <NavList pathname={null} />
+              <NavList items={items} pathname={null} />
             )}
           </nav>
           <Link
@@ -48,7 +53,7 @@ export function SiteHeader({ highlightActive = true }: { highlightActive?: boole
           >
             Résumé
           </Link>
-          <MobileMenu />
+          <MobileMenu items={items} />
         </div>
       </Container>
     </header>

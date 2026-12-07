@@ -8,8 +8,9 @@ import { updateAdminSession } from "@/lib/supabase/proxy-session";
  *    entries. Published slugs come from a short in-memory list
  *    (lib/content/slug-gate.ts). If that list can't be loaded the request
  *    continues, and the page itself still calls notFound().
- * 2. /admin/* — refresh the Supabase session and redirect signed-out visitors
- *    before rendering. Authorization itself happens server-side and in RLS.
+ * 2. /admin/* — refresh the Supabase session before rendering; send signed-out
+ *    visitors to the login page and sessions without the second factor to
+ *    /admin/two-factor. Authorization itself happens server-side and in RLS.
  */
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import { getEducation, getFocusGroups, getProfile, getSocialLinks } from "@/lib/content/queries";
 import { formatMonthRange } from "@/lib/dates";
 import { pageMetadata, personJsonLd } from "@/lib/seo";
@@ -37,7 +38,19 @@ export default async function AboutPage() {
         })}
       />
       <Container className="py-16 md:py-24">
-        <SectionHeading level={1} eyebrow="About" title={profile.name} intro={profile.headline} />
+        <div className="flex flex-col-reverse gap-8 md:flex-row md:items-start md:justify-between">
+          <SectionHeading level={1} eyebrow="About" title={profile.name} intro={profile.headline} />
+          {profile.avatar ? (
+            <Image
+              src={profile.avatar.src}
+              alt={profile.avatar.alt}
+              width={320}
+              height={320}
+              sizes="10rem"
+              className="border-border size-32 shrink-0 rounded-[var(--radius-card)] border object-cover md:size-40"
+            />
+          ) : null}
+        </div>
         {profile.bio ? <Prose text={profile.bio} className="mt-10 text-lg" /> : null}
         <div className="mt-10 flex flex-col gap-3 sm:flex-row">
           <ButtonLink href="/resume">{profile.resumeUrl ? "Download résumé" : "Résumé"}</ButtonLink>

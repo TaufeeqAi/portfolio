@@ -507,7 +507,10 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
-      [_ in never]: never;
+      reorder_rows: {
+        Args: { ordered_ids: string[]; target_table: string };
+        Returns: number;
+      };
     };
     Enums: {
       [_ in never]: never;

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { getProfile, getSocialLinks } from "@/lib/content/queries";
+import { getProfile, getSiteSettings, getSocialLinks } from "@/lib/content/queries";
 import { pageMetadata } from "@/lib/seo";
 import { ContactMethods } from "@/components/content/contact-methods";
 import { Container } from "@/components/ui/container";
@@ -13,14 +13,18 @@ export const metadata: Metadata = pageMetadata({
 });
 
 export default async function ContactPage() {
-  const [profile, links] = await Promise.all([getProfile(), getSocialLinks()]);
+  const [profile, links, settings] = await Promise.all([
+    getProfile(),
+    getSocialLinks(),
+    getSiteSettings(),
+  ]);
   return (
     <Container className="py-16 md:py-24">
       <SectionHeading
         level={1}
         eyebrow="Contact"
-        title="Let's build something intelligent."
-        intro="For roles, collaborations, or questions about a case study, reach me directly through any of these."
+        title={settings.contact.headline}
+        intro={settings.contact.intro || undefined}
       />
       <div className="mt-12 max-w-3xl">
         <ContactMethods email={profile.contactEmail} links={links} />

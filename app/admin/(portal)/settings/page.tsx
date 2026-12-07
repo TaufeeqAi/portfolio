@@ -1,0 +1,164 @@
+import type { Metadata } from "next";
+import { Suspense } from "react";
+import { AdminForm, SubmitButton } from "@/components/admin/admin-form";
+import { CheckboxField, TextArea, TextField } from "@/components/admin/fields";
+import { AdminMain, AdminPageHeader, AdminSection, AdminSkeleton } from "@/components/admin/ui";
+import { getAdminSettings } from "@/lib/admin/data";
+import { requireAdmin } from "@/lib/auth/admin";
+import { parseSiteSettings } from "@/lib/content/settings";
+import {
+  saveContactSettings,
+  saveHeroSettings,
+  saveSectionSettings,
+  saveSeoSettings,
+} from "./actions";
+
+export const metadata: Metadata = { title: "Settings" };
+
+export default function SettingsPage() {
+  return (
+    <AdminMain>
+      <Suspense fallback={<AdminSkeleton rows={5} />}>
+        <SettingsEditor />
+      </Suspense>
+    </AdminMain>
+  );
+}
+
+async function SettingsEditor() {
+  const { supabase } = await requireAdmin();
+  const [settings, published] = await Promise.all([
+    getAdminSettings(supabase).then(parseSiteSettings),
+    supabase
+      .from("experience")
+      .select("id", { count: "exact", head: true })
+      .eq("status", "published"),
+  ]);
+  const publishedRoles = published.count ?? 0;
+
+  return (
+    <>
+      <AdminPageHeader
+        title="Settings"
+        description="Site-wide text and which optional pages are shown. Empty or invalid values fall back to the built-in defaults, so a page never breaks."
+      />
+      <div className="mt-8 grid gap-8">
+        <AdminSection
+          title="Homepage introduction"
+          id="settings-hero"
+          description="The first thing visitors read."
+        >
+          <AdminForm action={saveHeroSettings} label="Homepage introduction" className="grid gap-6">
+            <TextField
+              name="eyebrow"
+              label="Eyebrow"
+              maxLength={120}
+              defaultValue={settings.hero.eyebrow}
+              hint="Small line above the headline."
+            />
+            <TextField
+              name="headline"
+              label="Headline"
+              required
+              maxLength={200}
+              defaultValue={settings.hero.headline}
+            />
+            <TextArea
+              name="lead"
+              label="Introduction"
+              maxLength={600}
+              rows={3}
+              defaultValue={settings.hero.lead}
+            />
+            <TextField
+              name="techLine"
+              label="Technology line"
+              maxLength={200}
+              defaultValue={settings.hero.techLine}
+              hint="e.g. “Python · LangGraph · FastAPI”."
+            />
+            <TextField
+              name="availability"
+              label="Availability note"
+              maxLength={200}
+              defaultValue={settings.hero.availability}
+              hint="Optional, e.g. “Open to AI engineering roles from June”. Empty hides it."
+            />
+            <div>
+              <SubmitButton>Save introduction</SubmitButton>
+            </div>
+          </AdminForm>
+        </AdminSection>
+
+        <AdminSection
+          title="Pages"
+          id="settings-pages"
+          description="Optional pages and the navigation."
+        >
+          <AdminForm action={saveSectionSettings} label="Optional pages" className="grid gap-6">
+            <CheckboxField
+              name="experience"
+              label="Show the Experience page"
+              defaultChecked={settings.sections.experience}
+              hint={
+                publishedRoles > 0
+                  ? `It and its navigation link appear while this is on (${publishedRoles} published role${publishedRoles === 1 ? "" : "s"}).`
+                  : "It stays hidden, with no navigation link, until at least one role is published."
+              }
+            />
+            <div>
+              <SubmitButton>Save pages</SubmitButton>
+            </div>
+          </AdminForm>
+        </AdminSection>
+
+        <AdminSection
+          title="Search and sharing"
+          id="settings-seo"
+          description="The homepage's description in search results and link previews. Other pages describe themselves."
+        >
+          <AdminForm action={saveSeoSettings} label="Search and sharing" className="grid gap-6">
+            <TextArea
+              name="description"
+              label="Site description"
+              required
+              maxLength={300}
+              rows={3}
+              defaultValue={settings.seo.description}
+              hint="One or two sentences; about 150 characters show in search results."
+            />
+            <div>
+              <SubmitButton>Save description</SubmitButton>
+            </div>
+          </AdminForm>
+        </AdminSection>
+
+        <AdminSection
+          title="Contact page"
+          id="settings-contact"
+          description="The email address itself is set on the Profile page."
+        >
+          <AdminForm action={saveContactSettings} label="Contact page" className="grid gap-6">
+            <TextField
+              name="headline"
+              label="Heading"
+              required
+              maxLength={120}
+              defaultValue={settings.contact.headline}
+            />
+            <TextArea
+              name="intro"
+              label="Introduction"
+              maxLength={400}
+              rows={3}
+              defaultValue={settings.contact.intro}
+            />
+            <div>
+              <SubmitButton>Save contact page</SubmitButton>
+            </div>
+          </AdminForm>
+        </AdminSection>
+      </div>
+    </>
+  );
+}

@@ -3,14 +3,14 @@
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import { Menu, X } from "lucide-react";
-import { site } from "@/lib/site";
+import type { NavItem } from "@/lib/content/navigation";
 
 /**
  * Mobile navigation (IA §5): the trigger is a button with aria-expanded; opening
  * moves focus into the panel; Esc, a click outside, or following a link closes
  * it and returns focus to the trigger.
  */
-export function MobileMenu() {
+export function MobileMenu({ items }: { items: NavItem[] }) {
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -71,7 +71,7 @@ export function MobileMenu() {
       >
         <nav aria-label="Mobile">
           <ul className="flex flex-col px-5 py-3">
-            {site.nav.map((item) => (
+            {items.map((item) => (
               <li key={item.href}>
                 <Link
                   href={item.href}

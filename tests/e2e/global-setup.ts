@@ -1,16 +1,22 @@
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "../../lib/supabase/database.types";
 import {
-  E2E_ADMIN,
+  E2E_ADMINS,
   E2E_DRAFT_SLUG,
   E2E_VISITOR,
   resolveLocalSupabase,
+  type E2EAccount,
 } from "./support/local-supabase";
+import { totp } from "./support/totp";
 
 /**
- * Provisions the two local test accounts (one admin, one signed-in non-admin) and
- * a draft project that public pages must never show.
+ * Provisions the local test accounts (an admin per spec file, one signed-in
+ * non-admin) and a draft project that public pages must never show.
  * Idempotent: existing accounts get their password reset and their admin row fixed.
+ *
+ * Admin access needs a session verified with an authenticator code (aal2), so
+ * each admin gets a fresh TOTP factor every run. The secrets reach the test
+ * workers through E2E_TOTP_SECRETS (workers inherit this process's environment).
  */
 export default async function globalSetup(): Promise<void> {
   const local = resolveLocalSupabase();
@@ -29,7 +35,7 @@ export default async function globalSetup(): Promise<void> {
   if (listError) throw new Error(`[e2e] listUsers failed: ${listError.message}`);
 
   const ids: Record<string, string> = {};
-  for (const account of [E2E_ADMIN, E2E_VISITOR]) {
+  for (const account of [...E2E_ADMINS, E2E_VISITOR]) {
     const existing = listed.users.find((user) => user.email === account.email);
     if (existing) {
       const { error } = await supabase.auth.admin.updateUserById(existing.id, {
@@ -51,16 +57,31 @@ export default async function globalSetup(): Promise<void> {
     }
   }
 
-  const adminId = ids[E2E_ADMIN.email]!;
-  const visitorId = ids[E2E_VISITOR.email]!;
-
-  const granted = await supabase
-    .from("admin_users")
-    .upsert({ user_id: adminId }, { onConflict: "user_id", ignoreDuplicates: true });
+  const granted = await supabase.from("admin_users").upsert(
+    E2E_ADMINS.map((account) => ({ user_id: ids[account.email]! })),
+    { onConflict: "user_id", ignoreDuplicates: true },
+  );
   if (granted.error) throw new Error(`[e2e] granting admin failed: ${granted.error.message}`);
 
+  const visitorId = ids[E2E_VISITOR.email]!;
   const revoked = await supabase.from("admin_users").delete().eq("user_id", visitorId);
   if (revoked.error) throw new Error(`[e2e] revoking visitor failed: ${revoked.error.message}`);
+
+  for (const userId of Object.values(ids)) {
+    const { data, error } = await supabase.auth.admin.mfa.listFactors({ userId });
+    if (error) throw new Error(`[e2e] listing factors failed: ${error.message}`);
+    for (const factor of data.factors) {
+      const removed = await supabase.auth.admin.mfa.deleteFactor({ id: factor.id, userId });
+      if (removed.error) {
+        throw new Error(`[e2e] removing a factor failed: ${removed.error.message}`);
+      }
+    }
+  }
+  const secrets: Record<string, string> = {};
+  for (const account of E2E_ADMINS) {
+    secrets[account.email] = await enrollAuthenticator(local.url, local.publishableKey, account);
+  }
+  process.env.E2E_TOTP_SECRETS = JSON.stringify(secrets);
 
   const draft = await supabase
     .from("projects")
@@ -68,6 +89,30 @@ export default async function globalSetup(): Promise<void> {
       { slug: E2E_DRAFT_SLUG, title: "E2E draft project", status: "draft" },
       { onConflict: "slug" },
     );
-  if (draft.error)
+  if (draft.error) {
     throw new Error(`[e2e] creating the draft fixture failed: ${draft.error.message}`);
+  }
+}
+
+/** Enrolls and verifies a TOTP factor for an e2e admin, as the owner does once. */
+async function enrollAuthenticator(
+  url: string,
+  publishableKey: string,
+  account: E2EAccount,
+): Promise<string> {
+  const owner = createClient<Database>(url, publishableKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const signIn = await owner.auth.signInWithPassword(account);
+  if (signIn.error)
+    throw new Error(`[e2e] ${account.email} sign-in failed: ${signIn.error.message}`);
+  const enrolled = await owner.auth.mfa.enroll({ factorType: "totp", friendlyName: "e2e" });
+  if (enrolled.error) throw new Error(`[e2e] TOTP enrolment failed: ${enrolled.error.message}`);
+  const verified = await owner.auth.mfa.challengeAndVerify({
+    factorId: enrolled.data.id,
+    code: totp(enrolled.data.totp.secret),
+  });
+  if (verified.error) throw new Error(`[e2e] TOTP verification failed: ${verified.error.message}`);
+  await owner.auth.signOut();
+  return enrolled.data.totp.secret;
 }

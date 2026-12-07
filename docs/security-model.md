@@ -1,6 +1,6 @@
 # Security model
 
-**Status:** Phase 4 deliverable · **Applies to:** Supabase (Postgres, Auth, Storage) and the Next.js admin area
+**Status:** Phase 4 deliverable, updated with the admin CMS · **Applies to:** Supabase (Postgres, Auth, Storage) and the Next.js admin area
 **Source of truth:** `supabase/migrations/` (grants, policies, buckets) and `supabase/tests/database/` (proof).
 If this document and the migrations disagree, the migrations win. Fix the document.
 
@@ -20,18 +20,21 @@ If this document and the migrations disagree, the migrations win. Fix the docume
 
 ## 2. Identities
 
-| Identity        | Who                                                   | How it is identified                                        |
-| --------------- | ----------------------------------------------------- | ----------------------------------------------------------- |
-| `anon`          | Every visitor, and anyone holding the publishable key | No session; Postgres role `anon`                            |
-| `authenticated` | Anyone with a valid session                           | Valid JWT; Postgres role `authenticated`                    |
-| **admin**       | The site owner                                        | An `authenticated` user whose id is in `public.admin_users` |
-| `service_role`  | Trusted server code only                              | The secret key (`sb_secret_…`). Bypasses RLS                |
-| `postgres`      | Migrations and maintenance scripts                    | The database password in `SUPABASE_DB_URL`                  |
+| Identity        | Who                                                   | How it is identified                                                                                                   |
+| --------------- | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `anon`          | Every visitor, and anyone holding the publishable key | No session; Postgres role `anon`                                                                                       |
+| `authenticated` | Anyone with a valid session                           | Valid JWT; Postgres role `authenticated`                                                                               |
+| **admin**       | The site owner                                        | An `authenticated` user whose id is in `public.admin_users`, in a session verified with an authenticator code (`aal2`) |
+| `service_role`  | Trusted server code only                              | The secret key (`sb_secret_…`). Bypasses RLS                                                                           |
+| `postgres`      | Migrations and maintenance scripts                    | The database password in `SUPABASE_DB_URL`                                                                             |
 
-**Admin check:** `private.is_admin()` returns true when `auth.uid()` is in `admin_users`. It is
-`SECURITY DEFINER` (so policies can read the allowlist without exposing it) and pins `search_path`.
-It lives in the `private` schema, which the Data API does not expose, so it can't be called over
-HTTP. Policies call it as `(select private.is_admin())` so Postgres evaluates it once per statement.
+**Admin check:** `private.is_admin()` returns true when the session's JWT says `aal = 'aal2'` (the
+owner entered an authenticator code after the password, §6) **and** `auth.uid()` is in
+`admin_users`. A password alone therefore gives no admin rights anywhere, including over the API. It
+is `SECURITY DEFINER` (so policies can read the allowlist without exposing it) and pins
+`search_path`. It lives in the `private` schema, which the Data API does not expose, so it can't be
+called over HTTP. Policies call it as `(select private.is_admin())` so Postgres evaluates it once per
+statement.
 
 ## 3. Table privileges
 
@@ -67,6 +70,9 @@ What this means in practice:
 - Nobody can write to the inbox through the API, including the admin. The Phase 9 contact form will
   insert from the server after validation, spam checks and rate limiting (§7).
 - An admin can triage a message but can't rewrite what the sender wrote.
+- `public.reorder_rows(table, ids)` saves a list's order in one statement. It runs with the caller's
+  rights (`SECURITY INVOKER`), so RLS decides what changes: for anyone but an admin, nothing. It
+  accepts only the seven ordered content tables and at most 500 ids, and `anon` can't execute it.
 
 ## 5. Content rules enforced by the database
 
@@ -106,33 +112,57 @@ verifies the first two.
 **Request flow for `/admin/*`.**
 
 1. `proxy.ts` refreshes the session cookie and validates it with `getClaims()`. Signed-out requests get
-   a real `307` to `/admin/login` before anything renders. Every admin response carries
+   a real `307` to `/admin/login`, and sessions without the second factor a `307` to
+   `/admin/two-factor`, before anything renders. Every admin response carries
    `Cache-Control: private, no-store` and `X-Robots-Tag: noindex, nofollow`.
 2. Every admin page and every admin Server Action calls `requireAdmin()` (`lib/auth/admin.ts`), which
-   validates the JWT and checks `admin_users`. A database error fails closed with an error, not a
-   false "not authorized".
+   validates the JWT, requires `aal2` and checks `admin_users`. A database error fails closed with an
+   error, not a false "not authorized".
 3. RLS enforces the same rule a third time on every query.
 
-The proxy only checks that a session exists; it is a fast first gate, not the authorization boundary.
-`/admin` is also disallowed in `robots.txt` and every admin page sets `robots: noindex`.
+The proxy only checks the session and its assurance level; it is a fast first gate, not the
+authorization boundary. `/admin` is also disallowed in `robots.txt` and every admin page sets
+`robots: noindex`.
+
+**Two-step sign-in (TOTP).** After the password, `/admin/two-factor` asks for the 6-digit code from
+an authenticator app. The first time, it shows a QR code (and the key, to type in by hand) and the
+first code confirms the setup. Supabase Auth checks the codes; the session becomes `aal2`, and only
+then does `private.is_admin()` hold. Two Auth behaviours matter here:
+
+- Completing the code step ends the account's other password-only (`aal1`) sessions.
+- "Sign out" ends every session of the account.
+
+A session that ends while the code prompt is open is sent back to the login page with a notice.
+Codes are rate limited by Supabase Auth. TOTP is on by default in hosted projects and enabled for the
+local stack in `config.toml`.
+
+**Lost authenticator.** `pnpm admin:reset-2fa <email>` (database owner's credentials, like
+`admin:password`) removes the account's factors and signs out every session. The next sign-in sets
+up a new authenticator, so run it right before signing in yourself.
+
+**Admin writes.** Every change goes through a Server Action that calls `requireAdmin()`, validates
+the input with Zod (limits mirror the table constraints), writes with the owner's own session (so
+RLS applies), turns database errors into plain messages without echoing them, and then expires the
+affected public cache tags (`updateTag`). Destructive actions ask for confirmation first; projects
+and experience can be archived instead of deleted, and other entries hidden.
 
 **Sign-in errors** are one generic message, so the form never reveals whether an account exists.
 
 **Password recovery** has no email path. The owner sets a new password with `pnpm admin:password`,
 which needs the database owner's credentials, hashes the password locally with bcrypt (the plaintext
-never reaches the database or its logs), and signs out every session. An emailed reset link would
-make the mailbox a second way in; add one only together with Phase 6's TOTP, so that a reset alone
-can't reach `/admin`.
+never reaches the database or its logs), and signs out every session. There is still no emailed
+reset link. With TOTP required, a reset alone could not reach `/admin`, but the mailbox would
+become a way to lock the owner out.
 
 ## 7. Secrets inventory
 
-| Variable                               | Sensitivity                         | Where it lives                      | Used by                                                    |
-| -------------------------------------- | ----------------------------------- | ----------------------------------- | ---------------------------------------------------------- |
-| `NEXT_PUBLIC_SUPABASE_URL`             | Public                              | `.env.local`, Vercel                | App (browser and server)                                   |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Public by design; RLS makes it safe | `.env.local`, Vercel                | App (browser and server)                                   |
-| `SUPABASE_SECRET_KEY`                  | **Secret**; bypasses RLS            | `.env.local`, Vercel (from Phase 9) | Server only, the uses listed below                         |
-| `SUPABASE_DB_URL`                      | **Secret**; database owner          | `.env.local` only. Never on Vercel  | `pnpm db:push`, `db:dump`, `admin:grant`, `admin:password` |
-| `SUPABASE_DB_CA_CERT`                  | Not secret (a file path)            | `.env.local`                        | Scripts, to verify the database's TLS certificate          |
+| Variable                               | Sensitivity                         | Where it lives                      | Used by                                                                       |
+| -------------------------------------- | ----------------------------------- | ----------------------------------- | ----------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_SUPABASE_URL`             | Public                              | `.env.local`, Vercel                | App (browser and server)                                                      |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Public by design; RLS makes it safe | `.env.local`, Vercel                | App (browser and server)                                                      |
+| `SUPABASE_SECRET_KEY`                  | **Secret**; bypasses RLS            | `.env.local`, Vercel (from Phase 9) | Server only, the uses listed below                                            |
+| `SUPABASE_DB_URL`                      | **Secret**; database owner          | `.env.local` only. Never on Vercel  | `pnpm db:push`, `db:dump`, `admin:grant`, `admin:password`, `admin:reset-2fa` |
+| `SUPABASE_DB_CA_CERT`                  | Not secret (a file path)            | `.env.local`                        | Scripts, to verify the database's TLS certificate                             |
 
 Local-stack keys printed by `supabase start` are fixed demo values that only work against
 `127.0.0.1`. The end-to-end test passwords in `tests/e2e/support/local-supabase.ts` exist only in
@@ -160,25 +190,39 @@ from Project Settings → Database → SSL Configuration and point `SUPABASE_DB_
 
 - Files are served by public URL. There is no anonymous `SELECT` policy, so buckets can't be listed.
 - Only admins can upload, replace, list or delete.
+- **A file in use can't be deleted.** The delete policy refuses any object that a project cover,
+  a gallery image, the profile photo or the résumé still points at
+  (`private.storage_object_in_use`), so no page can lose its image. Remove it from the page first.
 - Object names must be lowercase safe paths with an allowed extension
-  (`^[a-z0-9][a-z0-9/_-]*\.(png|jpg|jpeg|webp|avif|pdf)$`). Uploaded filenames are never trusted;
-  the Phase 6 CMS generates names.
+  (`^[a-z0-9][a-z0-9/_-]*\.(png|jpg|jpeg|webp|avif|pdf)$`). Uploaded filenames are never trusted:
+  the CMS generates every name (kind, a cleaned part of the original name, a random suffix).
+- **Uploads skip the app server.** A Server Action checks the declared type and size, picks the name
+  and returns a one-time signed upload token; the browser sends the bytes straight to Storage, which
+  checks type and size again. The content row is written only afterwards, by another Server Action
+  that checks the name's format and that the object exists.
 - SVG is excluded on purpose, because it can carry script.
 - Alt text and captions live in the database (`project_media.alt_text` is required).
 
 ## 9. How this is tested
 
-| Suite                                       | Runs                         | Covers                                                                                                        |
-| ------------------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `supabase/tests/database/01_content_access` | `pnpm db:test`, CI           | 42 checks: anon, signed-in non-admin and admin, on every table                                                |
-| `supabase/tests/database/02_content_rules`  | `pnpm db:test`, CI           | 20 checks: publishing contract, timestamps, formats, inbox status                                             |
-| `supabase/tests/database/03_storage`        | `pnpm db:test`, CI           | 9 checks: bucket limits, upload, list and name rules per identity                                             |
-| `tests/e2e/admin-auth.spec.ts`              | `pnpm test:e2e`, CI          | Redirects and headers, sign-up disabled, generic errors, non-admin refused, owner sign-in and sign-out        |
-| `tests/e2e/admin-storage.spec.ts`           | `pnpm test:e2e`, CI          | The Storage service itself: public URL read, MIME allowlist (415), 8 MB limit (413), non-admin upload refused |
-| `scripts/check-hosted.mts`                  | `pnpm check:hosted`, by hand | The live project, using only the publishable key                                                              |
+| Suite                                       | Runs                         | Covers                                                                                                                                      |
+| ------------------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `supabase/tests/database/01_content_access` | `pnpm db:test`, CI           | 42 checks: anon, signed-in non-admin and admin, on every table                                                                              |
+| `supabase/tests/database/02_content_rules`  | `pnpm db:test`, CI           | 20 checks: publishing contract, timestamps, formats, inbox status                                                                           |
+| `supabase/tests/database/03_storage`        | `pnpm db:test`, CI           | 9 checks: bucket limits, upload, list and name rules per identity                                                                           |
+| `supabase/tests/database/04_admin_cms`      | `pnpm db:test`, CI           | 25 checks: a password-only (`aal1`) admin is refused everywhere, `reorder_rows` rules, the in-use delete guard                              |
+| `tests/e2e/admin-auth.spec.ts`              | `pnpm test:e2e`, CI          | Redirects and headers, sign-up disabled, generic errors, non-admin refused, the code step required (UI and API), owner sign-in and sign-out |
+| `tests/e2e/admin-storage.spec.ts`           | `pnpm test:e2e`, CI          | The Storage service itself: public URL read, MIME allowlist (415), 8 MB limit (413), non-admin upload refused, a file in use kept           |
+| `tests/e2e/admin-cms.spec.ts`               | `pnpm test:e2e`, CI          | The CMS through the UI: draft, preview, publish, live edit, upload, unpublish, archive, delete; new entries reach the public pages          |
+| `scripts/check-hosted.mts`                  | `pnpm check:hosted`, by hand | The live project, using only the publishable key                                                                                            |
 
 The pgTAP suites run inside a transaction that is rolled back, so they are also safe to run against
-the hosted project once after a migration. On 2026-12-07 all 71 checks passed there.
+the hosted project once after a migration. On 2026-12-07 all 71 checks of the first three suites
+passed there. Locally all 100 pass.
+
+The end-to-end admin specs each use their own local admin account with its own authenticator
+(enrolled by `tests/e2e/global-setup.ts`), because finishing the code step in one session ends the
+same account's password-only sessions in others.
 
 **Mutation check (2026-12-07).** The suites were run against a local database with six rules
 deliberately broken: drafts made public, anonymous inbox inserts allowed, the storage name rule
@@ -236,8 +280,7 @@ message. Server Actions call Supabase from the server, so the limits count the s
 each visitor's. App-level throttling for sign-in should be added alongside the Phase 9 contact-form
 rate limiter.
 
-**Recommended hardening (Phase 6).** TOTP multi-factor authentication for the owner, with `private.is_admin()`
-requiring an `aal2` session.
+**Two-factor authentication** is in place: admin access requires an `aal2` session (§2, §6).
 
 ## 13. Incident response
 
@@ -246,6 +289,7 @@ requiring an `aal2` session.
 | Secret key exposed                    | Project Settings → API Keys: create a new secret key, update Vercel and `.env.local`, delete the old one. Then review recent content and inbox changes.                                                            |
 | Database password exposed             | Project Settings → Database: reset the password, update `.env.local`. Then review migration history and `admin_users`.                                                                                             |
 | Owner account suspected compromised   | `pnpm admin:grant <email> --revoke` first. This takes effect on the next query, because RLS re-checks `admin_users` every time. Then `pnpm admin:password <email>` (it also signs out every session) and re-grant. |
+| Owner lost the authenticator app      | `pnpm admin:reset-2fa <email>`, then sign in at once and set up the new authenticator. It needs `SUPABASE_DB_URL`.                                                                                                 |
 | Owner forgot the password             | `pnpm admin:password <email>` sets a new one at a hidden prompt. It needs `SUPABASE_DB_URL`; if `.env.local` is gone, copy the connection string from the dashboard (Connect → Session pooler).                    |
 | Unknown accounts appear               | Confirm sign-up is off (`pnpm check:hosted`), delete the accounts, and check `admin_users` with `pnpm admin:grant --list`.                                                                                         |
 | Publishable key abused (spam traffic) | It is public by design, and RLS limits what it can do. If needed, rotate it in Project Settings → API Keys and redeploy.                                                                                           |

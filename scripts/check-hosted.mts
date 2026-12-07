@@ -86,7 +86,20 @@ check(
   inbox.error?.code ?? "INSERT SUCCEEDED",
 );
 
-// 5. Storage: no anonymous upload or listing.
+// 5. Admin-only functions refuse anonymous callers (and exist: the CMS needs them).
+const reorder = await supabase.rpc("reorder_rows", {
+  target_table: "projects",
+  ordered_ids: ["00000000-0000-0000-0000-000000000000"],
+});
+check(
+  "anon cannot reorder content",
+  reorder.error?.code === "42501",
+  reorder.error?.code === "PGRST202"
+    ? "reorder_rows is missing: push the migrations (pnpm db:push)"
+    : (reorder.error?.code ?? "REORDER SUCCEEDED"),
+);
+
+// 6. Storage: no anonymous upload or listing.
 const upload = await supabase.storage
   .from("project-media")
   .upload("check-hosted/probe.png", new Blob(["x"], { type: "image/png" }));

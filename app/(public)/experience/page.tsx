@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { isExperienceShown } from "@/lib/content/navigation";
 import { getPublishedExperience, getSiteSettings } from "@/lib/content/queries";
 import { formatMonthRange } from "@/lib/dates";
 import { pageMetadata } from "@/lib/seo";
@@ -29,7 +30,7 @@ const TYPE_LABELS: Record<string, string> = {
  */
 export default async function ExperiencePage() {
   const [settings, entries] = await Promise.all([getSiteSettings(), getPublishedExperience()]);
-  if (!settings.sections.experience || entries.length === 0) notFound();
+  if (!isExperienceShown(settings.sections.experience, entries.length)) notFound();
 
   return (
     <Container className="py-16 md:py-24">

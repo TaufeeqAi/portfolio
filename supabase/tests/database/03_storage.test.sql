@@ -46,7 +46,8 @@ select is_empty(
 
 -- Admin ---------------------------------------------------------------------
 set local role authenticated;
-set local request.jwt.claims to '{"sub": "00000000-0000-4000-8000-00000000a001", "role": "authenticated"}';
+-- An admin session is aal2: signed in with a password AND a second factor.
+set local request.jwt.claims to '{"sub": "00000000-0000-4000-8000-00000000a001", "role": "authenticated", "aal": "aal2"}';
 select lives_ok(
   $$ insert into storage.objects (bucket_id, name) values ('project-media', 'projects/fx/cover.webp') $$,
   'admin can upload to a portfolio bucket'

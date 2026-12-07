@@ -18,12 +18,16 @@ import { SelectedWork } from "@/components/home/selected-work";
 import { Container } from "@/components/ui/container";
 import { SectionHeading } from "@/components/ui/section-heading";
 
-export const metadata: Metadata = pageMetadata({
-  absoluteTitle: `${site.name} — ${site.role}`,
-  description: site.description,
-  path: "/",
-  type: "profile",
-});
+/** The description is editable in the admin (Settings → Search and sharing). */
+export async function generateMetadata(): Promise<Metadata> {
+  const settings = await getSiteSettings();
+  return pageMetadata({
+    absoluteTitle: `${site.name} — ${site.role}`,
+    description: settings.seo.description,
+    path: "/",
+    type: "profile",
+  });
+}
 
 export default async function HomePage() {
   const [settings, projects, focusGroups, profile, education, links] = await Promise.all([
