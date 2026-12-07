@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight, ChevronDown, CircleCheck } from "lucide-react";
 import { getProject, getPublishedProjects } from "@/lib/content/queries";
 import type { Project, ProjectMedia } from "@/lib/content/types";
 import { pageMetadata } from "@/lib/seo";
+import { CaseStudySkeleton } from "@/components/projects/case-study-skeleton";
 import { TocHighlighter } from "@/components/projects/toc-highlighter";
 import { Breadcrumb } from "@/components/ui/breadcrumb";
 import { ExternalLink } from "@/components/ui/button-link";
@@ -166,7 +167,22 @@ function TocLinks({ sections }: { sections: Section[] }) {
   );
 }
 
-export default async function CaseStudyPage({ params }: PageProps<"/projects/[slug]">) {
+/**
+ * The slug is URL data. Awaiting it here would tie the route's App Shell — the
+ * instant UI every case-study link shares — to a single URL, so only the part
+ * that needs it waits, behind the skeleton. Published slugs are prerendered:
+ * a direct visit still gets the whole case study as static HTML, and links
+ * that prefetch (cards, previous/next) carry it before the click.
+ */
+export default function CaseStudyPage({ params }: PageProps<"/projects/[slug]">) {
+  return (
+    <Suspense fallback={<CaseStudySkeleton />}>
+      <CaseStudy params={params} />
+    </Suspense>
+  );
+}
+
+async function CaseStudy({ params }: { params: PageProps<"/projects/[slug]">["params"] }) {
   const { slug } = await params;
   const [project, projects] = await Promise.all([getProject(slug), getPublishedProjects()]);
   if (!project) notFound();
@@ -267,6 +283,7 @@ export default async function CaseStudyPage({ params }: PageProps<"/projects/[sl
               {previous ? (
                 <Link
                   href={`/projects/${previous.slug}`}
+                  prefetch
                   className="border-border hover:bg-surface-raised group rounded-[var(--radius-card)] border p-5"
                 >
                   <span className="text-text-subtle flex items-center gap-1.5 font-mono text-xs tracking-[0.14em] uppercase">
@@ -280,6 +297,7 @@ export default async function CaseStudyPage({ params }: PageProps<"/projects/[sl
               {next ? (
                 <Link
                   href={`/projects/${next.slug}`}
+                  prefetch
                   className="border-border hover:bg-surface-raised group rounded-[var(--radius-card)] border p-5 text-right"
                 >
                   <span className="text-text-subtle flex items-center justify-end gap-1.5 font-mono text-xs tracking-[0.14em] uppercase">

@@ -69,8 +69,11 @@ export function ProjectCard({
             featured ? "text-[clamp(1.6rem,2.6vw,2.25rem)]" : "text-[1.45rem]",
           )}
         >
+          {/* prefetch: the cards are the main way into a case study, so load the
+              whole (static) page ahead of the click instead of the skeleton. */}
           <Link
             href={`/projects/${project.slug}`}
+            prefetch
             className="focus-visible:after:outline-focus after:absolute after:inset-0 after:rounded-[var(--radius-card)] after:content-[''] focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-[-3px]"
           >
             {project.title}
