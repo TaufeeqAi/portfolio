@@ -2,13 +2,14 @@ import { expect, test, type APIRequestContext, type Page } from "@playwright/tes
 import { createClient } from "@supabase/supabase-js";
 import type { Database, Json } from "../../lib/supabase/database.types";
 import { signInAsAdmin } from "./support/admin";
-import { E2E_CMS_ADMIN, resolveLocalSupabase } from "./support/local-supabase";
+import { E2E_CMS_ADMIN, E2E_DRAFT_SLUG, resolveLocalSupabase } from "./support/local-supabase";
 
 /**
  * The CMS end to end, through the admin UI only: a project goes from draft to
  * published and back with the public site following each step, and new
- * education, skills and experience appear on the public pages. One sign-in for
- * the whole file (auth is rate limited per IP), so the tests run in order.
+ * education, skills and experience appear on the public pages. The last test
+ * checks every admin page at tablet width. One sign-in for the whole file
+ * (auth is rate limited per IP), so the tests run in order.
  * Everything created here is named "E2E …" or "e2e-…" and removed again.
  */
 const local = resolveLocalSupabase();
@@ -55,6 +56,34 @@ async function expectPublic(
     const response = await request.get(path);
     check(response.status(), await response.text());
   }).toPass({ timeout: 20_000, intervals: [500, 1_000, 2_000] });
+}
+
+/** What sticks out past the right edge of the screen, outside any box that clips or scrolls it. */
+function overflowingElements(): Promise<string[]> {
+  return page.evaluate(() => {
+    const width = window.innerWidth;
+    const found: string[] = [];
+    if (document.documentElement.scrollWidth > width) {
+      found.push(`the page is ${document.documentElement.scrollWidth}px wide`);
+    }
+    for (const element of Array.from(document.body.querySelectorAll("*"))) {
+      const box = element.getBoundingClientRect();
+      if (box.width === 0 || box.right <= width + 1) continue;
+      let parent = element.parentElement;
+      let contained = false;
+      while (parent && parent !== document.body && !contained) {
+        contained = /auto|scroll|hidden|clip/.test(getComputedStyle(parent).overflowX);
+        parent = parent.parentElement;
+      }
+      if (!contained) {
+        const text = element.textContent?.trim().slice(0, 40) ?? "";
+        found.push(
+          `<${element.tagName.toLowerCase()}> "${text}" ends at ${Math.round(box.right)}px`,
+        );
+      }
+    }
+    return found.slice(0, 5);
+  });
 }
 
 test.beforeAll(async ({ browser }) => {
@@ -364,4 +393,45 @@ test("links, page text and the résumé PDF reach the public pages", async ({ re
       expect(html).not.toContain(`resume-e2e-resume-${RUN}`),
     );
   }
+});
+
+test("every admin page fits a tablet screen, with a menu in place of the sidebar", async () => {
+  // A tablet held upright is the narrowest screen the admin is built for.
+  const laptop = page.viewportSize();
+  await page.setViewportSize({ width: 768, height: 1024 });
+  const { data: draft } = await service()
+    .from("projects")
+    .select("id")
+    .eq("slug", E2E_DRAFT_SLUG)
+    .single();
+  const routes = [
+    "/admin",
+    "/admin/projects",
+    "/admin/projects/new",
+    `/admin/projects/${draft!.id}`,
+    "/admin/profile",
+    "/admin/experience",
+    "/admin/experience/new",
+    "/admin/education",
+    "/admin/skills",
+    "/admin/social-links",
+    "/admin/settings",
+    "/admin/media",
+  ];
+  for (const route of routes) {
+    await page.goto(route);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    expect(await overflowingElements(), `${route} at 768px`).toEqual([]);
+  }
+
+  // The sidebar folds into a menu that opens, navigates, and closes again.
+  await page.goto("/admin");
+  const nav = page.getByRole("navigation", { name: "Admin" });
+  await expect(nav).toBeHidden();
+  await page.getByRole("button", { name: "Menu" }).click();
+  await nav.getByRole("link", { name: "Settings" }).click();
+  await expect(page).toHaveURL(/\/admin\/settings$/);
+  await expect(nav).toBeHidden();
+
+  if (laptop) await page.setViewportSize(laptop);
 });

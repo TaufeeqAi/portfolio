@@ -76,7 +76,7 @@ async function ProjectList() {
                   >
                     {project.title}
                   </Link>
-                  <p className="text-text-subtle mt-1 font-mono text-xs break-all">
+                  <p className="text-text-subtle mt-1 font-mono text-xs wrap-anywhere">
                     /projects/{project.slug} · updated {formatAdminDate(project.updated_at)}
                   </p>
                 </div>
