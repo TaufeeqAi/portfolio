@@ -21,6 +21,8 @@
   --color-accent-soft: rgb(98 214 197 / 0.12);
   --color-secondary: #8da9ff;
   --color-focus: #a8f1e6;
+  /* Error/status text. 11.5:1 on bg, 9.5:1 on surface-raised. */
+  --color-danger: #ffb4a8;
 
   --radius-card: 18px;
   --radius-control: 11px;

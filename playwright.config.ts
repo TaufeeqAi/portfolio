@@ -1,18 +1,38 @@
 import { defineConfig, devices } from "@playwright/test";
+import { resolveLocalSupabase } from "./tests/e2e/support/local-supabase";
+
+// A dedicated port, so a running `pnpm dev` (which uses the hosted project) is never reused.
+const PORT = 3100;
+const baseURL = `http://localhost:${PORT}`;
+
+// When the local stack is running, the app under test is built against it.
+// Note: this overwrites .next with a local-stack build; run `pnpm build` before `pnpm start`.
+const supabase = resolveLocalSupabase();
 
 export default defineConfig({
   testDir: "tests/e2e",
   fullyParallel: true,
   retries: process.env.CI ? 2 : 0,
-  use: { baseURL: "http://localhost:3000", trace: "on-first-retry" },
+  globalSetup: "./tests/e2e/global-setup.ts",
+  use: { baseURL, trace: "on-first-retry" },
   projects: [
     { name: "desktop", use: { ...devices["Desktop Chrome"] } },
-    { name: "mobile", use: { ...devices["Pixel 7"] } },
+    // Auth flows don't depend on the viewport; keep sign-ins under the auth rate limit.
+    { name: "mobile", use: { ...devices["Pixel 7"] }, testIgnore: /admin-.*\.spec\.ts/ },
   ],
   webServer: {
-    command: "pnpm build && pnpm start",
-    url: "http://localhost:3000",
+    command: `pnpm build && pnpm exec next start -p ${PORT}`,
+    url: baseURL,
     reuseExistingServer: !process.env.CI,
-    timeout: 240_000,
+    timeout: 300_000,
+    env: {
+      NEXT_PUBLIC_SITE_URL: baseURL,
+      ...(supabase
+        ? {
+            NEXT_PUBLIC_SUPABASE_URL: supabase.url,
+            NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: supabase.publishableKey,
+          }
+        : {}),
+    },
   },
 });

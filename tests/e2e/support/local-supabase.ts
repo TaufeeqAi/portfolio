@@ -1,0 +1,53 @@
+import { execSync } from "node:child_process";
+
+/**
+ * Admin end-to-end tests run only against the LOCAL Supabase stack (`pnpm db:start`).
+ * They create their own throwaway accounts there and never touch the hosted project.
+ */
+export type LocalSupabase = { url: string; publishableKey: string; secretKey: string };
+
+// Local-only accounts, created by global-setup.ts in the local stack.
+export const E2E_ADMIN = {
+  email: "e2e-admin@portfolio.test",
+  password: "local-only-e2e-admin-password",
+};
+export const E2E_VISITOR = {
+  email: "e2e-visitor@portfolio.test",
+  password: "local-only-e2e-visitor-password",
+};
+
+const LOCAL_API_URL = /^http:\/\/(127\.0\.0\.1|localhost):\d+$/;
+
+/**
+ * Reads the running local stack once, in the Playwright main process, and passes it to
+ * workers through the environment. Returns null when the stack is not running, so
+ * admin specs skip instead of failing.
+ */
+export function resolveLocalSupabase(): LocalSupabase | null {
+  if (process.env.E2E_SUPABASE_URL === undefined) {
+    let status: Record<string, unknown> = {};
+    try {
+      // The CLI is a .cmd shim on Windows, so this needs a shell. The command is constant.
+      status = JSON.parse(
+        execSync("supabase status -o json", {
+          encoding: "utf8",
+          stdio: ["ignore", "pipe", "ignore"],
+          timeout: 60_000,
+        }),
+      );
+    } catch {
+      // CLI missing or stack stopped.
+    }
+    process.env.E2E_SUPABASE_URL = typeof status.API_URL === "string" ? status.API_URL : "";
+    process.env.E2E_SUPABASE_PUBLISHABLE_KEY =
+      typeof status.PUBLISHABLE_KEY === "string" ? status.PUBLISHABLE_KEY : "";
+    process.env.E2E_SUPABASE_SECRET_KEY =
+      typeof status.SECRET_KEY === "string" ? status.SECRET_KEY : "";
+  }
+
+  const url = process.env.E2E_SUPABASE_URL ?? "";
+  const publishableKey = process.env.E2E_SUPABASE_PUBLISHABLE_KEY ?? "";
+  const secretKey = process.env.E2E_SUPABASE_SECRET_KEY ?? "";
+  if (!LOCAL_API_URL.test(url) || !publishableKey || !secretKey) return null;
+  return { url, publishableKey, secretKey };
+}

@@ -15,42 +15,62 @@ Vitest + Testing Library · Playwright · Vercel.
 
 ## Local setup
 
-Requirements: Node 24+, pnpm 11+.
+Requirements: Node 24+, pnpm 11+, Docker, and the [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started) 2.x (CI pins 2.115.0).
 
 ```bash
 pnpm install
-cp .env.example .env.local   # fill values as phases require them
+cp .env.example .env.local   # fill in the values (see the comments in the file)
+pnpm db:start                # local Supabase: applies migrations and the seed
 pnpm dev                     # http://localhost:3000
 ```
 
+To develop against the local stack instead of the hosted project, set `NEXT_PUBLIC_SUPABASE_URL` and
+`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in `.env.local` to the values `pnpm db:start` prints. Then
+create a user and run `pnpm admin:grant <email> --local`.
+
 ## Scripts
 
-| Script                         | Purpose                                                         |
-| ------------------------------ | --------------------------------------------------------------- |
-| `pnpm dev`                     | Development server                                              |
-| `pnpm build` / `pnpm start`    | Production build / serve                                        |
-| `pnpm typecheck`               | Generate route types, then `tsc --noEmit`                       |
-| `pnpm lint`                    | ESLint (Next core-web-vitals + TypeScript)                      |
-| `pnpm format` / `format:check` | Prettier (with Tailwind class sorting)                          |
-| `pnpm test`                    | Vitest unit/integration tests                                   |
-| `pnpm test:e2e`                | Playwright (first run: `pnpm exec playwright install chromium`) |
-| `pnpm check`                   | Everything CI runs                                              |
+| Script                         | Purpose                                                            |
+| ------------------------------ | ------------------------------------------------------------------ |
+| `pnpm dev`                     | Development server                                                 |
+| `pnpm build` / `pnpm start`    | Production build / serve                                           |
+| `pnpm typecheck`               | Generate route types, then `tsc --noEmit`                          |
+| `pnpm lint`                    | ESLint (Next core-web-vitals + TypeScript)                         |
+| `pnpm format` / `format:check` | Prettier (with Tailwind class sorting)                             |
+| `pnpm test`                    | Vitest unit/integration tests                                      |
+| `pnpm test:e2e`                | Playwright (first run: `pnpm exec playwright install chromium`)    |
+| `pnpm check`                   | Typecheck, lint, unit tests and build                              |
+| `pnpm db:start` / `db:stop`    | Start or stop the local Supabase stack                             |
+| `pnpm db:reset`                | Rebuild the local database from migrations and the seed            |
+| `pnpm db:test`                 | pgTAP tests: RLS, content rules, storage (local stack)             |
+| `pnpm db:lint`                 | Schema linter for `public` and `private`                           |
+| `pnpm db:types`                | Regenerate `lib/supabase/database.types.ts` from the local schema  |
+| `pnpm db:push`                 | Apply pending migrations to the hosted project (`--dry-run` first) |
+| `pnpm db:dump`                 | Back up the hosted database to `backups/` (gitignored)             |
+| `pnpm admin:grant`             | List, grant or revoke admin access (`--local` for the local stack) |
+| `pnpm check:hosted`            | Probe the hosted project with the publishable key only             |
+
+**End-to-end tests** build the app on port 3100. When the local stack is running, they build it
+against that stack, create two throwaway local accounts, and run the admin sign-in tests; otherwise
+those tests are skipped. This overwrites `.next`, so run `pnpm build` again before `pnpm start`.
 
 ## Environment variables
 
 See [`.env.example`](.env.example). Only `NEXT_PUBLIC_*` values may reach the browser. The Supabase
-service-role key is server-only and must never be imported into client components.
+secret key and the database URL are server-only. Where each secret lives and who may use it is in
+the [security model](docs/security-model.md).
 
 ## Structure
 
 ```text
 app/(public)/      public routes (home, projects, about, contact, privacy, résumé)
-app/admin/         protected CMS (Phase 6)
+app/admin/         admin sign-in and dashboard (Phase 4); the CMS arrives in Phase 6
 components/        layout, projects, forms, admin, three (3D), ui
 lib/               site config, content access, supabase, validation, utils
-supabase/          migrations and policies (Phase 4)
+supabase/          config, migrations (schema, RLS, storage), seed, pgTAP tests
+scripts/           database and admin scripts (run with Node's built-in TypeScript support)
 tests/             unit, integration, e2e
-docs/              plan, design spec, decisions, claims ledger, content inventory
+docs/              plan, design spec, information architecture, security model
 ```
 
 ## Content rules
