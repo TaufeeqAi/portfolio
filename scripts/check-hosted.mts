@@ -98,6 +98,14 @@ check(
     ? "reorder_rows is missing: push the migrations (pnpm db:push)"
     : (reorder.error?.code ?? "REORDER SUCCEEDED"),
 );
+const access = await supabase.rpc("admin_access");
+check(
+  "anon cannot ask for admin access",
+  access.error?.code === "42501",
+  access.error?.code === "PGRST202"
+    ? "admin_access is missing: push the migrations (pnpm db:push)"
+    : (access.error?.code ?? "CALL SUCCEEDED"),
+);
 
 // 6. Storage: no anonymous upload or listing.
 const upload = await supabase.storage

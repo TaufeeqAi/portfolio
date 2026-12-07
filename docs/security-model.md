@@ -20,19 +20,20 @@ If this document and the migrations disagree, the migrations win. Fix the docume
 
 ## 2. Identities
 
-| Identity        | Who                                                   | How it is identified                                                                                                   |
-| --------------- | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `anon`          | Every visitor, and anyone holding the publishable key | No session; Postgres role `anon`                                                                                       |
-| `authenticated` | Anyone with a valid session                           | Valid JWT; Postgres role `authenticated`                                                                               |
-| **admin**       | The site owner                                        | An `authenticated` user whose id is in `public.admin_users`, in a session verified with an authenticator code (`aal2`) |
-| `service_role`  | Trusted server code only                              | The secret key (`sb_secret_…`). Bypasses RLS                                                                           |
-| `postgres`      | Migrations and maintenance scripts                    | The database password in `SUPABASE_DB_URL`                                                                             |
+| Identity        | Who                                                   | How it is identified                                                                                                                                 |
+| --------------- | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `anon`          | Every visitor, and anyone holding the publishable key | No session; Postgres role `anon`                                                                                                                     |
+| `authenticated` | Anyone with a valid session                           | Valid JWT; Postgres role `authenticated`                                                                                                             |
+| **admin**       | The site owner                                        | An `authenticated` user whose id is in `public.admin_users`; while two-step sign-in is on, in a session verified with an authenticator code (`aal2`) |
+| `service_role`  | Trusted server code only                              | The secret key (`sb_secret_…`). Bypasses RLS                                                                                                         |
+| `postgres`      | Migrations and maintenance scripts                    | The database password in `SUPABASE_DB_URL`                                                                                                           |
 
-**Admin check:** `private.is_admin()` returns true when the session's JWT says `aal = 'aal2'` (the
-owner entered an authenticator code after the password, §6) **and** `auth.uid()` is in
-`admin_users`. A password alone therefore gives no admin rights anywhere, including over the API. It
-is `SECURITY DEFINER` (so policies can read the allowlist without exposing it) and pins
-`search_path`. It lives in the `private` schema, which the Data API does not expose, so it can't be
+**Admin check:** `private.is_admin()` returns true when `auth.uid()` is in `admin_users` **and**,
+if the account has a verified authenticator (two-step sign-in on, §6), the session's JWT says
+`aal = 'aal2'` (the owner entered the code after the password). With two-step sign-in on, a password
+alone therefore gives no admin rights anywhere, including over the API; with it off, the password
+session is the admin session. It is `SECURITY DEFINER` (so policies can read the allowlist and
+`auth.mfa_factors` without exposing them) and pins `search_path`. It lives in the `private` schema, which the Data API does not expose, so it can't be
 called over HTTP. Policies call it as `(select private.is_admin())` so Postgres evaluates it once per
 statement.
 
@@ -112,33 +113,48 @@ verifies the first two.
 **Request flow for `/admin/*`.**
 
 1. `proxy.ts` refreshes the session cookie and validates it with `getClaims()`. Signed-out requests get
-   a real `307` to `/admin/login`, and sessions without the second factor a `307` to
-   `/admin/two-factor`, before anything renders. Every admin response carries
+   a real `307` to `/admin/login` before anything renders. For a password-only (`aal1`) session it
+   asks `public.admin_access()`: one that still owes its code gets a `307` to `/admin/two-factor`,
+   and one that isn't an admin's a `307` back to the login page. Every admin response carries
    `Cache-Control: private, no-store` and `X-Robots-Tag: noindex, nofollow`.
 2. Every admin page and every admin Server Action calls `requireAdmin()` (`lib/auth/admin.ts`), which
-   validates the JWT, requires `aal2` and checks `admin_users`. A database error fails closed with an
-   error, not a false "not authorized".
+   validates the JWT and asks the database where the account stands: `public.admin_access()` applies
+   `private.is_admin()` and answers `admin`, `needs-second-factor` (sent to `/admin/two-factor`) or
+   `not-admin`. A database error fails closed with an error, not a false "not authorized".
 3. RLS enforces the same rule a third time on every query.
 
-The proxy only checks the session and its assurance level; it is a fast first gate, not the
-authorization boundary. `/admin` is also disallowed in `robots.txt` and every admin page sets
+The proxy is a first gate, not the authorization boundary. It asks the database only about `aal1`
+sessions, because only for those does the answer depend on whether two-step sign-in is on. Sign-in
+itself also sends the new session straight to the code prompt, the dashboard or the login notice,
+because a Server Action's redirect renders its target without passing the proxy. `/admin` is also disallowed in `robots.txt` and every admin page sets
 `robots: noindex`.
 
-**Two-step sign-in (TOTP).** After the password, `/admin/two-factor` asks for the 6-digit code from
-an authenticator app. The first time, it shows a QR code (and the key, to type in by hand) and the
-first code confirms the setup. Supabase Auth checks the codes; the session becomes `aal2`, and only
-then does `private.is_admin()` hold. Two Auth behaviours matter here:
+**Two-step sign-in (TOTP).** The owner turns it on and off in Admin → Settings; it is on exactly
+when the account has a verified authenticator factor.
+
+- **Turning it on** shows a QR code (and the key, to type in by hand); the first code from the app
+  confirms the setup. Supabase Auth checks the codes and the session becomes `aal2`.
+- **While it's on**, the password is only the first step: `/admin/two-factor` asks for the current
+  code, and until it checks out `private.is_admin()` is false for the session.
+- **Turning it off** takes a current code, not just the open session, and then removes the factor.
+  Afterwards the password session is the admin session.
+- **A stolen password can't change it.** Supabase Auth refuses to remove a verified factor, or to add
+  another, from a password-only (`aal1`) session (`insufficient_aal`), so an attacker can't switch
+  two-step sign-in off or put their own app in its place. The e2e suite checks both refusals.
+
+Two Auth behaviours matter here:
 
 - Completing the code step ends the account's other password-only (`aal1`) sessions.
 - "Sign out" ends every session of the account.
 
 A session that ends while the code prompt is open is sent back to the login page with a notice.
 Codes are rate limited by Supabase Auth. TOTP is on by default in hosted projects and enabled for the
-local stack in `config.toml`.
+local stack in `config.toml`. Two-step sign-in is recommended: with it off, the password is the only
+thing between the internet and the admin.
 
 **Lost authenticator.** `pnpm admin:reset-2fa <email>` (database owner's credentials, like
-`admin:password`) removes the account's factors and signs out every session. The next sign-in sets
-up a new authenticator, so run it right before signing in yourself.
+`admin:password`) removes the account's factors and signs out every session, which turns two-step
+sign-in off. Sign in right away and turn it on again with the new app.
 
 **Admin writes.** Every change goes through a Server Action that calls `requireAdmin()`, validates
 the input with Zod (limits mirror the table constraints), writes with the owner's own session (so
@@ -205,20 +221,22 @@ from Project Settings → Database → SSL Configuration and point `SUPABASE_DB_
 
 ## 9. How this is tested
 
-| Suite                                       | Runs                         | Covers                                                                                                                                                                    |
-| ------------------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `supabase/tests/database/01_content_access` | `pnpm db:test`, CI           | 42 checks: anon, signed-in non-admin and admin, on every table                                                                                                            |
-| `supabase/tests/database/02_content_rules`  | `pnpm db:test`, CI           | 20 checks: publishing contract, timestamps, formats, inbox status                                                                                                         |
-| `supabase/tests/database/03_storage`        | `pnpm db:test`, CI           | 9 checks: bucket limits, upload, list and name rules per identity                                                                                                         |
-| `supabase/tests/database/04_admin_cms`      | `pnpm db:test`, CI           | 25 checks: a password-only (`aal1`) admin is refused everywhere, `reorder_rows` rules, the in-use delete guard                                                            |
-| `tests/e2e/admin-auth.spec.ts`              | `pnpm test:e2e`, CI          | Redirects and headers, sign-up disabled, generic errors, non-admin refused, the code step required (UI and API), owner sign-in and sign-out                               |
-| `tests/e2e/admin-storage.spec.ts`           | `pnpm test:e2e`, CI          | The Storage service itself: public URL read, MIME allowlist (415), 8 MB limit (413), non-admin upload refused, a file in use kept                                         |
-| `tests/e2e/admin-cms.spec.ts`               | `pnpm test:e2e`, CI          | The CMS through the UI: draft, preview, publish, live edit, upload, unpublish, archive, delete; new entries reach the public pages; every admin page fits a 768 px tablet |
-| `scripts/check-hosted.mts`                  | `pnpm check:hosted`, by hand | The live project, using only the publishable key                                                                                                                          |
+| Suite                                            | Runs                         | Covers                                                                                                                                                                                        |
+| ------------------------------------------------ | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `supabase/tests/database/01_content_access`      | `pnpm db:test`, CI           | 42 checks: anon, signed-in non-admin and admin, on every table                                                                                                                                |
+| `supabase/tests/database/02_content_rules`       | `pnpm db:test`, CI           | 20 checks: publishing contract, timestamps, formats, inbox status                                                                                                                             |
+| `supabase/tests/database/03_storage`             | `pnpm db:test`, CI           | 9 checks: bucket limits, upload, list and name rules per identity                                                                                                                             |
+| `supabase/tests/database/04_admin_cms`           | `pnpm db:test`, CI           | 25 checks: with two-step sign-in on, a password-only (`aal1`) admin is refused everywhere; `reorder_rows` rules, the in-use delete guard                                                      |
+| `supabase/tests/database/05_optional_two_factor` | `pnpm db:test`, CI           | 22 checks: two-step sign-in on (code needed) and off (password session is admin), an unfinished setup, `admin_access()` and its grants                                                        |
+| `tests/e2e/admin-auth.spec.ts`                   | `pnpm test:e2e`, CI          | Redirects and headers, sign-up disabled, generic errors, non-admin refused, the code step required while two-step sign-in is on (UI and API), owner sign-in and sign-out                      |
+| `tests/e2e/admin-two-factor.spec.ts`             | `pnpm test:e2e`, CI          | Two-step sign-in turned off (with a code) and on again (QR key) in Settings, sign-in with and without it, and a password-only session refused when it tries to remove or add an authenticator |
+| `tests/e2e/admin-storage.spec.ts`                | `pnpm test:e2e`, CI          | The Storage service itself: public URL read, MIME allowlist (415), 8 MB limit (413), non-admin upload refused, a file in use kept                                                             |
+| `tests/e2e/admin-cms.spec.ts`                    | `pnpm test:e2e`, CI          | The CMS through the UI: draft, preview, publish, live edit, upload, unpublish, archive, delete; new entries reach the public pages; every admin page fits a 768 px tablet                     |
+| `scripts/check-hosted.mts`                       | `pnpm check:hosted`, by hand | The live project, using only the publishable key                                                                                                                                              |
 
 The pgTAP suites run inside a transaction that is rolled back, so they are also safe to run against
 the hosted project once after a migration. On 2026-12-07 all 71 checks of the first three suites
-passed there. Locally all 100 pass.
+passed there. Locally all 122 pass.
 
 The end-to-end admin specs each use their own local admin account with its own authenticator
 (enrolled by `tests/e2e/global-setup.ts`), because finishing the code step in one session ends the
@@ -280,7 +298,8 @@ message. Server Actions call Supabase from the server, so the limits count the s
 each visitor's. App-level throttling for sign-in should be added alongside the Phase 9 contact-form
 rate limiter.
 
-**Two-factor authentication** is in place: admin access requires an `aal2` session (§2, §6).
+**Two-factor authentication** is available and recommended: while two-step sign-in is on, admin
+access requires an `aal2` session (§2, §6). The owner can turn it off in Settings, with a current code.
 
 ## 13. Incident response
 
@@ -289,7 +308,7 @@ rate limiter.
 | Secret key exposed                    | Project Settings → API Keys: create a new secret key, update Vercel and `.env.local`, delete the old one. Then review recent content and inbox changes.                                                            |
 | Database password exposed             | Project Settings → Database: reset the password, update `.env.local`. Then review migration history and `admin_users`.                                                                                             |
 | Owner account suspected compromised   | `pnpm admin:grant <email> --revoke` first. This takes effect on the next query, because RLS re-checks `admin_users` every time. Then `pnpm admin:password <email>` (it also signs out every session) and re-grant. |
-| Owner lost the authenticator app      | `pnpm admin:reset-2fa <email>`, then sign in at once and set up the new authenticator. It needs `SUPABASE_DB_URL`.                                                                                                 |
+| Owner lost the authenticator app      | `pnpm admin:reset-2fa <email>` (turns two-step sign-in off), then sign in at once and turn it on again with the new app in Settings. It needs `SUPABASE_DB_URL`.                                                   |
 | Owner forgot the password             | `pnpm admin:password <email>` sets a new one at a hidden prompt. It needs `SUPABASE_DB_URL`; if `.env.local` is gone, copy the connection string from the dashboard (Connect → Session pooler).                    |
 | Unknown accounts appear               | Confirm sign-up is off (`pnpm check:hosted`), delete the accounts, and check `admin_users` with `pnpm admin:grant --list`.                                                                                         |
 | Publishable key abused (spam traffic) | It is public by design, and RLS limits what it can do. If needed, rotate it in Project Settings → API Keys and redeploy.                                                                                           |

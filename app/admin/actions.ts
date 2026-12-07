@@ -23,9 +23,16 @@ export async function signIn(_previous: SignInState, formData: FormData): Promis
   // One generic message: never reveal whether the account exists.
   if (error) return { error: "That email and password combination didn't work." };
 
-  // A password is only the first step: the code prompt sends admins on to the
-  // dashboard once a second factor is verified, and anyone else back here.
-  redirect("/admin/two-factor");
+  // Go straight to where this session belongs. A Server Action's redirect
+  // renders its target in the same response, without passing the proxy, so no
+  // admin page should be rendered for a session that can't use it: the code
+  // prompt while two-step sign-in is on, the dashboard otherwise, and back here
+  // (with a notice) for anyone who isn't an admin. If the check itself fails,
+  // the dashboard's own check says what's wrong.
+  const { data: access, error: accessError } = await supabase.rpc("admin_access");
+  if (accessError || access === "admin") redirect("/admin");
+  if (access === "needs-second-factor") redirect("/admin/two-factor");
+  redirect("/admin/login?error=not-authorized");
 }
 
 export async function signOut(): Promise<void> {

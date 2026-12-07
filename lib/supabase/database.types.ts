@@ -507,6 +507,7 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      admin_access: { Args: never; Returns: string };
       reorder_rows: {
         Args: { ordered_ids: string[]; target_table: string };
         Returns: number;

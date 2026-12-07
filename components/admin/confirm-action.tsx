@@ -3,7 +3,7 @@
 import { useId, useLayoutEffect, useRef, useTransition, type ReactNode } from "react";
 import type { ActionResult } from "@/lib/admin/result";
 import { runAction } from "./run-action";
-import { buttonClass, type ButtonVariant } from "./styles";
+import { buttonClass, dialogClass, type ButtonVariant } from "./styles";
 import { toast } from "./toaster";
 
 /**
@@ -84,7 +84,7 @@ export function ConfirmAction({
         onCancel={(event) => {
           if (pending) event.preventDefault();
         }}
-        className="border-border bg-surface text-text m-auto w-[min(32rem,calc(100vw-2rem))] rounded-[var(--radius-card)] border p-6 shadow-[0_24px_64px_rgb(0_0_0/0.6)] backdrop:bg-black/70"
+        className={dialogClass}
       >
         <h2 id={titleId} className="text-xl font-semibold">
           {title}

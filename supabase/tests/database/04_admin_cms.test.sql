@@ -1,5 +1,6 @@
--- Admin portal rules: admin rights need a second factor (aal2), reorder_rows
--- obeys row-level security, and storage objects that content uses can't be deleted.
+-- Admin portal rules: an admin with two-step sign-in on needs an aal2 session,
+-- reorder_rows obeys row-level security, and storage objects that content uses
+-- can't be deleted. (05_optional_two_factor covers two-step sign-in being off.)
 -- Runs in one transaction and rolls back; nothing persists.
 begin;
 create extension if not exists pgtap with schema extensions;
@@ -13,6 +14,10 @@ values
   ('00000000-0000-4000-8000-00000000a001', 'admin@fixture.test', 'authenticated', 'authenticated'),
   ('00000000-0000-4000-8000-00000000b002', 'visitor@fixture.test', 'authenticated', 'authenticated');
 insert into public.admin_users (user_id) values ('00000000-0000-4000-8000-00000000a001');
+-- Two-step sign-in is on for the admin: a verified authenticator.
+insert into auth.mfa_factors (id, user_id, friendly_name, factor_type, status, created_at, updated_at)
+values ('00000000-0000-4000-8000-0000000af001', '00000000-0000-4000-8000-00000000a001',
+  'Authenticator app', 'totp', 'verified', now(), now());
 
 insert into public.projects (id, slug, status, title, sort_order)
 values
@@ -26,12 +31,12 @@ values
     'Architecture', 'Not formally evaluated yet', 'Limitations', array['SQL']);
 
 -- ---------------------------------------------------------------------------
--- An admin signed in with a password only (aal1)
+-- The admin signed in with a password only (aal1): the code is still owed
 -- ---------------------------------------------------------------------------
 set local role authenticated;
 set local request.jwt.claims to '{"sub": "00000000-0000-4000-8000-00000000a001", "role": "authenticated", "aal": "aal1"}';
 
-select is(private.is_admin(), false, 'an admin without a second factor is not treated as an admin');
+select is(private.is_admin(), false, 'an admin who still owes the code is not treated as an admin');
 select results_eq(
   $$ select slug from public.projects where slug like 'fx-%' $$,
   $$ values ('fx-published') $$,

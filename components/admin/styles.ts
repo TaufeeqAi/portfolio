@@ -25,3 +25,7 @@ export const iconButtonClass =
   "inline-flex size-11 items-center justify-center rounded-[var(--radius-control)] border border-border text-text-muted hover:bg-surface-raised hover:text-text disabled:cursor-not-allowed disabled:opacity-40";
 
 export const cardClass = "rounded-[var(--radius-card)] border border-border bg-surface";
+
+/** A native modal <dialog> (spec §15 "Dialog (confirm)"). */
+export const dialogClass =
+  "border-border bg-surface text-text m-auto w-[min(32rem,calc(100vw-2rem))] rounded-[var(--radius-card)] border p-6 shadow-[0_24px_64px_rgb(0_0_0/0.6)] backdrop:bg-black/70";

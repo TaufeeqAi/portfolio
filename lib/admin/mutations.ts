@@ -19,7 +19,7 @@ export function isId(value: unknown): value is string {
 
 /**
  * Saves a list's order in one statement (public.reorder_rows). RLS lets only an
- * aal2 admin change anything; for anyone else no row changes.
+ * admin change anything (private.is_admin()); for anyone else no row changes.
  */
 export async function saveOrder(
   supabase: SupabaseServerClient,

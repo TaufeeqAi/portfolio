@@ -79,7 +79,7 @@ test("a signed-in non-admin cannot reach the dashboard", async ({ page }) => {
 test.describe("the owner's two-step sign-in", () => {
   test.describe.configure({ mode: "serial" });
 
-  test("a password alone doesn't open the admin: the code step is required", async ({ page }) => {
+  test("with two-step sign-in on, a password alone doesn't open the admin", async ({ page }) => {
     await enterPassword(page, E2E_ADMIN.email, E2E_ADMIN.password);
     await expect(page).toHaveURL(/\/admin\/two-factor$/);
     await expect(page.getByRole("heading", { name: "Two-step verification" })).toBeVisible();
@@ -96,7 +96,7 @@ test.describe("the owner's two-step sign-in", () => {
     await expect(page).toHaveURL(/\/admin\/two-factor$/);
   });
 
-  test("a password-only session can't read drafts or change content", async () => {
+  test("with two-step sign-in on, a password-only session can't read or change content", async () => {
     const passwordOnly = await signedInClient(E2E_ADMIN);
     const hidden = await passwordOnly.from("projects").select("id").eq("slug", E2E_DRAFT_SLUG);
     expect(hidden.data).toEqual([]);

@@ -12,7 +12,8 @@ export type E2EAccount = { email: string; password: string };
 /**
  * One admin per spec file. Supabase Auth ends an account's password-only
  * sessions whenever another of its sessions completes the code step, so specs
- * running in parallel must not share an admin.
+ * running in parallel must not share an admin. Every admin starts each run with
+ * two-step sign-in on (global-setup.ts).
  */
 export const E2E_ADMIN: E2EAccount = {
   email: "e2e-admin@portfolio.test",
@@ -26,7 +27,12 @@ export const E2E_CMS_ADMIN: E2EAccount = {
   email: "e2e-cms-admin@portfolio.test",
   password: "local-only-e2e-cms-admin-password",
 };
-export const E2E_ADMINS = [E2E_ADMIN, E2E_STORAGE_ADMIN, E2E_CMS_ADMIN];
+/** Turns two-step sign-in off and on again, so no other spec may use it. */
+export const E2E_2FA_ADMIN: E2EAccount = {
+  email: "e2e-2fa-admin@portfolio.test",
+  password: "local-only-e2e-2fa-admin-password",
+};
+export const E2E_ADMINS = [E2E_ADMIN, E2E_STORAGE_ADMIN, E2E_CMS_ADMIN, E2E_2FA_ADMIN];
 
 export const E2E_VISITOR: E2EAccount = {
   email: "e2e-visitor@portfolio.test",

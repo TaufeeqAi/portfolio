@@ -7,10 +7,10 @@
  *   pnpm admin:reset-2fa you@example.com            hosted project
  *   pnpm admin:reset-2fa you@example.com --local    local stack
  *
- * Every session of the account is signed out too. The next sign-in asks for the
- * password and then sets up a new authenticator, so run this only when you are
- * about to sign in yourself; until then the password alone reaches that setup
- * page (never the admin itself).
+ * Every session of the account is signed out too. Without an authenticator,
+ * two-step sign-in is off: the password alone opens the admin until you turn it
+ * on again in Admin → Settings, so run this only when you are about to sign in
+ * and do that.
  */
 import { connect, redact } from "./lib/db.mts";
 
@@ -51,7 +51,9 @@ try {
     console.log(
       `Removed ${factors.rowCount ?? 0} authenticator factor(s) and signed out ${sessions.rowCount ?? 0} session(s) of ${email} on the ${target}.`,
     );
-    console.log("Sign in at /admin/login now and set up the authenticator again.");
+    console.log(
+      "Two-step sign-in is now off for this account: sign in at /admin/login and turn it on again in Settings.",
+    );
   }
 } catch (error) {
   if (inTransaction) await client.query("rollback").catch(() => undefined);

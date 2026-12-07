@@ -14,9 +14,10 @@ import { totp } from "./support/totp";
  * non-admin) and a draft project that public pages must never show.
  * Idempotent: existing accounts get their password reset and their admin row fixed.
  *
- * Admin access needs a session verified with an authenticator code (aal2), so
- * each admin gets a fresh TOTP factor every run. The secrets reach the test
- * workers through E2E_TOTP_SECRETS (workers inherit this process's environment).
+ * Each admin starts every run with two-step sign-in on: a fresh TOTP factor, so
+ * admin access needs a session verified with its code (aal2). The secrets reach
+ * the test workers through E2E_TOTP_SECRETS (workers inherit this process's
+ * environment).
  */
 export default async function globalSetup(): Promise<void> {
   const local = resolveLocalSupabase();
@@ -94,7 +95,7 @@ export default async function globalSetup(): Promise<void> {
   }
 }
 
-/** Enrolls and verifies a TOTP factor for an e2e admin, as the owner does once. */
+/** Enrolls and verifies a TOTP factor for an e2e admin, as turning two-step sign-in on does. */
 async function enrollAuthenticator(
   url: string,
   publishableKey: string,

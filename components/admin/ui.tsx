@@ -87,11 +87,13 @@ const BADGE_STYLES = {
   archived: "border-border text-text-subtle",
   "in use": "border-secondary/40 text-secondary",
   unused: "border-border text-text-subtle",
+  on: "border-accent/40 text-accent",
+  off: "border-border text-text-subtle",
 } as const;
 
 export type BadgeKind = keyof typeof BADGE_STYLES;
 
-/** Status badge (spec §15): draft · published · archived, and visible/hidden. */
+/** Status badge (spec §15): draft · published · archived, visible/hidden, and on/off. */
 export function StatusBadge({ status, className }: { status: BadgeKind; className?: string }) {
   return (
     <span

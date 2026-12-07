@@ -21,7 +21,7 @@ export async function enterPassword(page: Page, email: string, password: string)
   await page.getByRole("button", { name: "Sign in" }).click();
 }
 
-/** An admin's full sign-in: password, then the current authenticator code. */
+/** An admin's full sign-in with two-step sign-in on: password, then the current code. */
 export async function signInAsAdmin(page: Page, account: E2EAccount = E2E_ADMIN): Promise<void> {
   await enterPassword(page, account.email, account.password);
   await expect(page).toHaveURL(/\/admin\/two-factor$/);

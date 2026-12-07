@@ -2,7 +2,15 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { AdminForm, SubmitButton } from "@/components/admin/admin-form";
 import { CheckboxField, TextArea, TextField } from "@/components/admin/fields";
-import { AdminMain, AdminPageHeader, AdminSection, AdminSkeleton } from "@/components/admin/ui";
+import { TurnOffTwoFactor, TurnOnTwoFactor } from "@/components/admin/two-factor-settings";
+import {
+  AdminMain,
+  AdminPageHeader,
+  AdminSection,
+  AdminSkeleton,
+  formatAdminDate,
+  StatusBadge,
+} from "@/components/admin/ui";
 import { getAdminSettings } from "@/lib/admin/data";
 import { requireAdmin } from "@/lib/auth/admin";
 import { parseSiteSettings } from "@/lib/content/settings";
@@ -27,20 +35,23 @@ export default function SettingsPage() {
 
 async function SettingsEditor() {
   const { supabase } = await requireAdmin();
-  const [settings, published] = await Promise.all([
+  const [settings, published, factors] = await Promise.all([
     getAdminSettings(supabase).then(parseSiteSettings),
     supabase
       .from("experience")
       .select("id", { count: "exact", head: true })
       .eq("status", "published"),
+    supabase.auth.mfa.listFactors(),
   ]);
   const publishedRoles = published.count ?? 0;
+  // A verified authenticator is what turns two-step sign-in on (private.is_admin()).
+  const authenticator = factors.data?.totp[0] ?? null;
 
   return (
     <>
       <AdminPageHeader
         title="Settings"
-        description="Site-wide text and which optional pages are shown. Empty or invalid values fall back to the built-in defaults, so a page never breaks."
+        description="Site-wide text, which optional pages are shown, and how you sign in. Empty or invalid text falls back to the built-in defaults, so a page never breaks."
       />
       <div className="mt-8 grid gap-8">
         <AdminSection
@@ -157,6 +168,44 @@ async function SettingsEditor() {
               <SubmitButton>Save contact page</SubmitButton>
             </div>
           </AdminForm>
+        </AdminSection>
+
+        <AdminSection
+          title="Two-step sign-in"
+          id="settings-two-factor"
+          description="After your password, a 6-digit code from an authenticator app, so a stolen password alone can't open the admin."
+        >
+          {factors.error ? (
+            <p role="status" className="text-text-muted text-sm">
+              Its status couldn&apos;t be loaded. Reload the page to try again.
+            </p>
+          ) : authenticator ? (
+            <div className="grid gap-4">
+              <p className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
+                <StatusBadge status="on" />
+                <span className="text-text-muted">
+                  Since {formatAdminDate(authenticator.created_at)}. Every sign-in asks for the code
+                  your app shows.
+                </span>
+              </p>
+              <p className="text-text-subtle text-sm">
+                Lost the phone? From the project folder, run{" "}
+                <code className="font-mono">pnpm admin:reset-2fa &lt;your email&gt;</code>; it turns
+                two-step sign-in off.
+              </p>
+              <div>
+                <TurnOffTwoFactor />
+              </div>
+            </div>
+          ) : (
+            <div className="grid gap-4">
+              <p className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
+                <StatusBadge status="off" />
+                <span className="text-text-muted">Your password alone opens the admin.</span>
+              </p>
+              <TurnOnTwoFactor />
+            </div>
+          )}
         </AdminSection>
       </div>
     </>

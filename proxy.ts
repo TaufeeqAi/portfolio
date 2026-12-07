@@ -9,8 +9,10 @@ import { updateAdminSession } from "@/lib/supabase/proxy-session";
  *    (lib/content/slug-gate.ts). If that list can't be loaded the request
  *    continues, and the page itself still calls notFound().
  * 2. /admin/* — refresh the Supabase session before rendering; send signed-out
- *    visitors to the login page and sessions without the second factor to
- *    /admin/two-factor. Authorization itself happens server-side and in RLS.
+ *    visitors to the login page, password-only sessions that still owe their
+ *    authenticator code (two-step sign-in on) to /admin/two-factor, and
+ *    non-admins back to the login page. Authorization itself happens
+ *    server-side and in RLS.
  */
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;

@@ -4,7 +4,8 @@ import type { Tables } from "@/lib/supabase/database.types";
 
 /**
  * Admin reads. They run with the admin's own session (RLS shows drafts to an
- * aal2 admin only) and are never cached: the CMS must show what is saved now.
+ * admin only, private.is_admin()) and are never cached: the CMS must show what
+ * is saved now.
  * Callers have already passed requireAdmin().
  */
 
