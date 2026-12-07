@@ -162,13 +162,14 @@ from Project Settings → Database → SSL Configuration and point `SUPABASE_DB_
 
 ## 9. How this is tested
 
-| Suite                                       | Runs                         | Covers                                                                                                 |
-| ------------------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `supabase/tests/database/01_content_access` | `pnpm db:test`, CI           | 42 checks: anon, signed-in non-admin and admin, on every table                                         |
-| `supabase/tests/database/02_content_rules`  | `pnpm db:test`, CI           | 20 checks: publishing contract, timestamps, formats, inbox status                                      |
-| `supabase/tests/database/03_storage`        | `pnpm db:test`, CI           | 9 checks: bucket limits, upload, list and name rules per identity                                      |
-| `tests/e2e/admin-auth.spec.ts`              | `pnpm test:e2e`, CI          | Redirects and headers, sign-up disabled, generic errors, non-admin refused, owner sign-in and sign-out |
-| `scripts/check-hosted.mts`                  | `pnpm check:hosted`, by hand | The live project, using only the publishable key                                                       |
+| Suite                                       | Runs                         | Covers                                                                                                        |
+| ------------------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `supabase/tests/database/01_content_access` | `pnpm db:test`, CI           | 42 checks: anon, signed-in non-admin and admin, on every table                                                |
+| `supabase/tests/database/02_content_rules`  | `pnpm db:test`, CI           | 20 checks: publishing contract, timestamps, formats, inbox status                                             |
+| `supabase/tests/database/03_storage`        | `pnpm db:test`, CI           | 9 checks: bucket limits, upload, list and name rules per identity                                             |
+| `tests/e2e/admin-auth.spec.ts`              | `pnpm test:e2e`, CI          | Redirects and headers, sign-up disabled, generic errors, non-admin refused, owner sign-in and sign-out        |
+| `tests/e2e/admin-storage.spec.ts`           | `pnpm test:e2e`, CI          | The Storage service itself: public URL read, MIME allowlist (415), 8 MB limit (413), non-admin upload refused |
+| `scripts/check-hosted.mts`                  | `pnpm check:hosted`, by hand | The live project, using only the publishable key                                                              |
 
 The pgTAP suites run inside a transaction that is rolled back, so they are also safe to run against
 the hosted project once after a migration. On 2026-12-07 all 71 checks passed there.
