@@ -100,6 +100,14 @@ Save-Data, low-memory devices and software renderers keep the static version, an
 end-to-end tests unless a test asks for the scene. How it loads, its tiers, its rendering budget and
 its tests are in [the hero scene notes](docs/hero-scene.md).
 
+## Motion
+
+The hero assembles in a short CSS intro, sections below it fade up as they're reached (GSAP
+ScrollTrigger, loaded when the page is idle), and cards answer hover and keyboard focus alike.
+None of it is needed to see anything: the content is in the HTML, nothing moves with reduced
+motion, and the site works the same without JavaScript. What moves, the rules, and how it cleans
+up across navigations are in [the motion notes](docs/motion.md).
+
 ## The Systems Universe
 
 `/universe` is an opt-in, full-screen view: the systems as a constellation, each one unfolding into
@@ -144,7 +152,7 @@ lib/               site config, content (queries, mappers, slug gate), admin (va
 supabase/          config, migrations (schema, RLS, storage), seed, pgTAP tests
 scripts/           database and admin scripts (run with Node's built-in TypeScript support)
 tests/             unit, integration, e2e
-docs/              plan, design spec, information architecture, security model, hero scene and universe notes
+docs/              plan, design spec, information architecture, security model, hero scene, universe and motion notes
 ```
 
 ## Content rules

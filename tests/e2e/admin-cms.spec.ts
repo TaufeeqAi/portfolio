@@ -275,7 +275,14 @@ test("new education and skills appear on the About page", async ({ request }) =>
     .getByRole("listitem")
     .filter({ hasText: qualification })
     .filter({ has: page.getByRole("button", { name: "Delete…" }) });
-  await row.getByRole("button", { name: "Delete…" }).click();
+  // The dialog settles in, but focus is on Cancel at once and returns to the button on Esc.
+  const remove = row.getByRole("button", { name: "Delete…" });
+  await remove.click();
+  await expect(page.getByRole("dialog").getByRole("button", { name: "Cancel" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(remove).toBeFocused();
+  await remove.click();
   await page.getByRole("dialog").getByRole("button", { name: "Delete entry" }).click();
   await expect(toast(`“${qualification}” was deleted.`)).toBeVisible();
 

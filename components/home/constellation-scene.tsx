@@ -8,6 +8,7 @@ import {
   memo,
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -18,6 +19,7 @@ import {
   CAMERA_FOV,
   FRAME_CENTER,
   fitDistance,
+  frameAim,
   type ConstellationNode,
 } from "@/lib/projects/constellation";
 import { DPR_CAP, IDLE_FPS, type SceneTier } from "@/lib/projects/scene-tier";
@@ -323,7 +325,7 @@ const SceneContents = memo(function SceneContents({
   return (
     <>
       <EmphasisController nodes={nodes} sceneRef={sceneRef} />
-      <SceneRig sceneRef={sceneRef} pointerRef={pointerRef} parallax={parallax}>
+      <SceneRig nodes={nodes} sceneRef={sceneRef} pointerRef={pointerRef} parallax={parallax}>
         <hemisphereLight args={["#c6d4e1", "#0b1119", 0.9]} />
         <directionalLight position={[-4, 5, 6]} intensity={1.6} color="#eef4f8" />
         <pointLight
@@ -364,13 +366,20 @@ const SceneContents = memo(function SceneContents({
 /**
  * Frames the constellation like the poster ("meet" on the shared frame), eases
  * the camera rig towards the pointer, and turns the group as the hero exits.
+ *
+ * Spec §7 "Node selected": while a project is previewed from the keyboard (the
+ * pointer elsewhere), the rig eases towards that node as if the pointer were on
+ * it, so the scene answers focus the way it answers hover. It moves within the
+ * parallax range, so it is off on touch screens and with reduced motion.
  */
 function SceneRig({
+  nodes,
   sceneRef,
   pointerRef,
   parallax,
   children,
 }: {
+  nodes: ConstellationNode[];
   sceneRef: RefObject<SceneState>;
   pointerRef: RefObject<PointerState>;
   parallax: number;
@@ -378,12 +387,15 @@ function SceneRig({
 }) {
   const group = useRef<Group>(null!);
   const rig = useRef({ x: 0, y: 0 });
+  const aims = useMemo(() => new Map(nodes.map((node) => [node.slug, frameAim(node)])), [nodes]);
 
   useFrame(({ camera, size }, rawDelta) => {
     const delta = Math.min(rawDelta, 0.1);
     const current = pointerRef.current;
-    const targetX = current.inside ? current.x * PARALLAX_X * parallax : 0;
-    const targetY = current.inside ? current.y * PARALLAX_Y * parallax : 0;
+    const previewed = sceneRef.current.preview;
+    const aim = current.inside ? current : previewed ? aims.get(previewed) : undefined;
+    const targetX = aim ? aim.x * PARALLAX_X * parallax : 0;
+    const targetY = aim ? aim.y * PARALLAX_Y * parallax : 0;
     rig.current.x = MathUtils.damp(rig.current.x, targetX, 5, delta);
     rig.current.y = MathUtils.damp(rig.current.y, targetY, 5, delta);
     const distance = fitDistance(size.width / size.height);

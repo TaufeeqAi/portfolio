@@ -97,6 +97,20 @@ export function labelAnchor(node: Pick<ConstellationNode, "position" | "scale" |
   return { x, y: node.labelSide === "above" ? y + offset : y - offset };
 }
 
+/**
+ * Where a node sits in the frame, from -1 to 1 on each axis (y up), measured
+ * the way the pointer is: the camera eases towards a previewed node as if the
+ * pointer were on it.
+ */
+export function frameAim(node: Pick<ConstellationNode, "position">) {
+  const [x, y] = node.position;
+  const clamp = (value: number) => Math.min(1, Math.max(-1, value));
+  return {
+    x: clamp((x - FRAME_CENTER.x) / (CONSTELLATION_FRAME.width / 2)),
+    y: clamp((y - FRAME_CENTER.y) / (CONSTELLATION_FRAME.height / 2)),
+  };
+}
+
 /** A world point as percentages of the frame, from its top-left corner. */
 export function framePercent(x: number, y: number) {
   return {

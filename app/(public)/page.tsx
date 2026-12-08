@@ -15,6 +15,7 @@ import { AboutPreview } from "@/components/home/about-preview";
 import { ContactCta } from "@/components/home/contact-cta";
 import { Hero } from "@/components/home/hero";
 import { SelectedWork } from "@/components/home/selected-work";
+import { ScrollReveal } from "@/components/motion/scroll-reveal";
 import { Container } from "@/components/ui/container";
 import { SectionHeading } from "@/components/ui/section-heading";
 
@@ -55,22 +56,26 @@ export default async function HomePage() {
         hasResume={profile.resumeUrl !== null}
         universe={settings.sections.universe}
       />
-      <SelectedWork projects={projects} />
-      {focusGroups.length > 0 ? (
-        <section aria-labelledby="focus-heading" className="pb-20 md:pb-28">
-          <Container>
-            <SectionHeading
-              id="focus-heading"
-              eyebrow="Stack"
-              title="Technical focus"
-              intro={focusIntro(focusGroups)}
-            />
-            <TechnicalFocus groups={focusGroups} className="mt-12" />
-          </Container>
-        </section>
-      ) : null}
-      <AboutPreview profile={profile} education={education} />
-      <ContactCta email={profile.contactEmail} links={links} />
+      {/* Below the hero, sections reveal in reading order as they scroll into view. */}
+      <ScrollReveal>
+        <SelectedWork projects={projects} />
+        {focusGroups.length > 0 ? (
+          <section aria-labelledby="focus-heading" className="pb-20 md:pb-28">
+            <Container>
+              <SectionHeading
+                id="focus-heading"
+                reveal
+                eyebrow="Stack"
+                title="Technical focus"
+                intro={focusIntro(focusGroups)}
+              />
+              <TechnicalFocus groups={focusGroups} reveal className="mt-12" />
+            </Container>
+          </section>
+        ) : null}
+        <AboutPreview profile={profile} education={education} />
+        <ContactCta email={profile.contactEmail} links={links} />
+      </ScrollReveal>
     </>
   );
 }

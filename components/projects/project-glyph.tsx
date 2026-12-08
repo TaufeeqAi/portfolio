@@ -124,7 +124,16 @@ export function GlyphShapes({ kind }: { kind: GlyphKind }) {
 }
 
 /** Standalone glyph on a quiet grid, used as a card visual. The caller sets its size or ratio. */
-export function ProjectVisual({ kind, className }: { kind: GlyphKind; className?: string }) {
+export function ProjectVisual({
+  kind,
+  className,
+  glyphClassName,
+}: {
+  kind: GlyphKind;
+  className?: string;
+  /** Classes for the glyph itself, e.g. a card's hover response. */
+  glyphClassName?: string;
+}) {
   return (
     <div
       aria-hidden="true"
@@ -137,7 +146,10 @@ export function ProjectVisual({ kind, className }: { kind: GlyphKind; className?
       {/* Strokes stay 1.5 px at any card size. */}
       <svg
         viewBox="0 0 100 100"
-        className="h-1/2 max-h-44 w-auto [&_*]:[vector-effect:non-scaling-stroke]"
+        className={cn(
+          "h-1/2 max-h-44 w-auto [&_*]:[vector-effect:non-scaling-stroke]",
+          glyphClassName,
+        )}
         focusable="false"
       >
         <GlyphShapes kind={kind} />

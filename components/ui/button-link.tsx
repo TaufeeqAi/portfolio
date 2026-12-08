@@ -5,8 +5,9 @@ import { cn } from "@/lib/utils/cn";
 
 type Variant = "primary" | "secondary" | "quiet";
 
+/** Quick feedback (spec §10 --motion-quick): colour on hover, a slight press when motion is allowed. */
 const base =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-6 text-sm font-medium transition-colors duration-[var(--motion-quick)]";
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-6 text-sm font-medium transition-[color,background-color,border-color,scale] duration-[var(--motion-quick)] ease-[var(--ease-standard)] motion-safe:active:scale-[0.98]";
 
 const variants: Record<Variant, string> = {
   primary: "bg-accent text-bg hover:bg-focus",

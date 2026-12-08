@@ -6,7 +6,7 @@ import { Container } from "@/components/ui/container";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { formatYearRange } from "@/lib/dates";
 
-/** About preview (spec §8 C): short intro, education, and current interests. */
+/** About preview (spec §8 C): short intro, education, and current interests; both columns reveal on scroll. */
 export function AboutPreview({ profile, education }: { profile: Profile; education: Education[] }) {
   const intro = firstParagraph(profile.bio) || profile.summary;
   const primary = education[0];
@@ -16,7 +16,7 @@ export function AboutPreview({ profile, education }: { profile: Profile; educati
       className="bg-bg-soft border-border border-y py-20 md:py-28"
     >
       <Container className="grid gap-12 lg:grid-cols-12">
-        <div className="lg:col-span-7">
+        <div data-reveal className="lg:col-span-7">
           <SectionHeading
             id="about-heading"
             eyebrow="About"
@@ -31,7 +31,7 @@ export function AboutPreview({ profile, education }: { profile: Profile; educati
             <ArrowRight aria-hidden="true" className="size-4" />
           </Link>
         </div>
-        <dl className="space-y-8 lg:col-span-5 lg:pt-14">
+        <dl data-reveal className="space-y-8 lg:col-span-5 lg:pt-14">
           {primary ? (
             <div>
               <dt className="text-text-subtle font-mono text-xs tracking-[0.14em] uppercase">

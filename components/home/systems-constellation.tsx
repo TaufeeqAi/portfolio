@@ -22,6 +22,7 @@ import {
   type ConstellationNode,
 } from "@/lib/projects/constellation";
 import { PARALLAX, sceneTierFor, type SceneTier } from "@/lib/projects/scene-tier";
+import { INTRO, introAt } from "@/lib/motion";
 import { cn } from "@/lib/utils/cn";
 import { numberWord } from "@/lib/utils/number-word";
 import {
@@ -47,6 +48,9 @@ import type { PointerState } from "./constellation-scene";
  *
  * Keyboard, touch and screen-reader users reach every project through the HTML
  * links; the canvas only mirrors their hover and focus.
+ *
+ * Inside the hero's IntroScope the light, the labels and the controls take part
+ * in the CSS intro (docs/motion.md); the poster carries the rest of it.
  */
 
 const ConstellationScene = dynamic(() => import("./constellation-scene"), { ssr: false });
@@ -193,7 +197,11 @@ export function SystemsConstellation({
         style={frameStyle}
       >
         <div ref={stage} className="absolute inset-0">
-          <div aria-hidden="true" className="constellation-frame constellation-haze" />
+          <div
+            aria-hidden="true"
+            className="constellation-frame constellation-haze intro-fade intro-slow"
+            style={introAt(INTRO.light)}
+          />
           <div
             className="absolute inset-0 transition-opacity duration-[var(--motion-reveal)] ease-[var(--ease-standard)]"
             style={{ opacity: live ? 0 : 1 }}
@@ -231,7 +239,7 @@ export function SystemsConstellation({
             className="constellation-frame pointer-events-none"
             style={{ transformOrigin: `${core.left}% ${core.top}%` }}
           >
-            {nodes.map((node) => {
+            {nodes.map((node, index) => {
               const { center, label, diameter } = nodePlacement(node);
               const selected = node.slug === preview;
               return (
@@ -261,8 +269,9 @@ export function SystemsConstellation({
                   <span
                     data-active={selected}
                     data-dimmed={preview !== null && !selected}
-                    className="text-text-muted data-[active=true]:text-text absolute font-mono text-[0.625rem] tracking-[0.12em] whitespace-nowrap uppercase transition-[color,opacity] duration-[var(--motion-standard)] data-[dimmed=true]:opacity-50 sm:text-[0.6875rem]"
+                    className="text-text-muted data-[active=true]:text-text intro-fade absolute font-mono text-[0.625rem] tracking-[0.12em] whitespace-nowrap uppercase transition-[color,opacity] duration-[var(--motion-standard)] data-[dimmed=true]:opacity-50 sm:text-[0.6875rem]"
                     style={{
+                      ...introAt(INTRO.nodes + index * INTRO.nodeStep),
                       left: `${label.left}%`,
                       top: `${label.top}%`,
                       translate: node.labelSide === "above" ? "-50% -100%" : "-50% 0",
@@ -279,7 +288,11 @@ export function SystemsConstellation({
 
       {nodes.length > 0 ? (
         <>
-          <nav aria-label="Systems in the constellation" className="mt-4">
+          <nav
+            aria-label="Systems in the constellation"
+            className="intro-fade mt-4"
+            style={introAt(INTRO.controls)}
+          >
             <ul className="flex flex-wrap justify-center gap-2">
               {nodes.map((node) => {
                 const selected = node.slug === preview;
@@ -310,7 +323,8 @@ export function SystemsConstellation({
           {/* A fixed height: the hero is vertically centred, so a growing panel would nudge the headline. */}
           <div
             data-testid="constellation-preview"
-            className="border-border bg-surface/50 mt-4 hidden h-[7.25rem] overflow-hidden rounded-[var(--radius-card)] border px-5 py-4 md:block"
+            className="border-border bg-surface/50 intro-fade mt-4 hidden h-[7.25rem] overflow-hidden rounded-[var(--radius-card)] border px-5 py-4 md:block"
+            style={introAt(INTRO.controls)}
           >
             {active ? (
               <div className="flex h-full items-end justify-between gap-6">

@@ -5,6 +5,7 @@ import {
   frameViewBox,
   type ConstellationNode,
 } from "@/lib/projects/constellation";
+import { INTRO, introAt } from "@/lib/motion";
 import { GlyphShapes } from "@/components/projects/project-glyph";
 
 /**
@@ -15,6 +16,10 @@ import { GlyphShapes } from "@/components/projects/project-glyph";
  * It draws the same layout as the scene (lib/projects/constellation.ts) in
  * SVG units of world × 100 with y flipped, so the two line up when the scene
  * fades in over it. Decorative: the labels and project links are HTML.
+ *
+ * In the hero it also carries the scene's intro (spec §10): the core, then the
+ * connectors drawing outwards, then the nodes in a short stagger. The classes
+ * only animate inside the hero's IntroScope, so /universe shows it still.
  */
 function svgPoint([x, y]: readonly number[]): [number, number] {
   return [x! * 100, -y! * 100];
@@ -29,7 +34,7 @@ export function ConstellationPoster({ nodes }: { nodes: ConstellationNode[] }) {
       className="absolute inset-0 size-full"
     >
       {/* connectors: gentle arcs from the core to each node */}
-      {nodes.map((node) => {
+      {nodes.map((node, index) => {
         const [from, via, to] = connectorPoints(node);
         const start = svgPoint(from);
         const control = svgPoint(via);
@@ -38,14 +43,16 @@ export function ConstellationPoster({ nodes }: { nodes: ConstellationNode[] }) {
           <path
             key={`link-${node.slug}`}
             d={`M${start[0]} ${start[1]} Q ${control[0]} ${control[1]} ${end[0]} ${end[1]}`}
-            className="stroke-accent/35 fill-none"
+            pathLength={1}
+            className="stroke-accent/35 intro-draw fill-none"
+            style={introAt(INTRO.connectors + index * INTRO.connectorStep)}
             strokeWidth={1.25}
           />
         );
       })}
 
       {/* orchestration core */}
-      <g>
+      <g className="intro-pop" style={introAt(INTRO.core)}>
         <ellipse
           rx="66"
           ry="18"
@@ -68,15 +75,18 @@ export function ConstellationPoster({ nodes }: { nodes: ConstellationNode[] }) {
       </g>
 
       {/* project nodes */}
-      {nodes.map((node) => {
+      {nodes.map((node, index) => {
         const [x, y] = svgPoint(node.position);
         const radius = NODE_RADIUS * node.scale * 100;
         const glyph = (radius * 1.7) / 100;
         return (
           <g key={node.slug} transform={`translate(${x} ${y})`}>
-            <circle r={radius} className="fill-bg stroke-border" />
-            <g transform={`scale(${glyph}) translate(-50 -50)`}>
-              <GlyphShapes kind={node.kind} />
+            {/* An inner group, so the intro scales the node about its own centre. */}
+            <g className="intro-pop" style={introAt(INTRO.nodes + index * INTRO.nodeStep)}>
+              <circle r={radius} className="fill-bg stroke-border" />
+              <g transform={`scale(${glyph}) translate(-50 -50)`}>
+                <GlyphShapes kind={node.kind} />
+              </g>
             </g>
           </g>
         );

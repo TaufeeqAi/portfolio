@@ -123,6 +123,85 @@
       transparent 48%
     );
   }
+
+  /* SVG parts of the intro grow from their own centre. */
+  .intro-pop {
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+}
+
+/*
+ * Motion (docs/motion.md). The hero's intro is CSS, so it starts with the first paint,
+ * never waits for a script and still finishes without one. It runs only when the visitor
+ * allows motion, and only while its scope says "play": IntroScope switches it to "done"
+ * once it has finished, so it doesn't replay when Next.js shows the page again after a
+ * navigation. --intro-at is each part's start, in milliseconds.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  [data-intro="play"] :is(.intro-rise, .intro-fade, .intro-pop, .intro-draw) {
+    animation-duration: var(--motion-reveal);
+    animation-timing-function: var(--ease-standard);
+    animation-fill-mode: both;
+    animation-delay: calc(var(--intro-at, 0) * 1ms);
+  }
+
+  [data-intro="play"] .intro-rise {
+    animation-name: intro-rise;
+  }
+
+  [data-intro="play"] .intro-fade {
+    animation-name: intro-fade;
+  }
+
+  [data-intro="play"] .intro-pop {
+    animation-name: intro-pop;
+  }
+
+  [data-intro="play"] .intro-draw {
+    animation-name: intro-draw;
+    stroke-dasharray: 1;
+  }
+
+  [data-intro="play"] .intro-slow {
+    animation-duration: var(--motion-scene);
+  }
+}
+
+@keyframes intro-rise {
+  from {
+    opacity: 0;
+    translate: 0 0.75rem;
+  }
+}
+
+@keyframes intro-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes intro-pop {
+  from {
+    opacity: 0;
+    scale: 0.88;
+  }
+}
+
+/* Paths drawn with pathLength="1". */
+@keyframes intro-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+/* Scroll reveals (components/motion/scroll-reveal.tsx) hold an item back only until it
+   scrolls into view; on paper everything shows. */
+@media print {
+  [data-reveal] {
+    opacity: 1 !important;
+    transform: none !important;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -130,8 +209,10 @@
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
     scroll-behavior: auto !important;
   }
 }

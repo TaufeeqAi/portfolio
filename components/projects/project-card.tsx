@@ -10,7 +10,15 @@ import { ProjectVisual, glyphFor } from "./project-glyph";
  * Project card (IA §4.1). The title link is stretched over the whole card, so the
  * card is one large target for pointer and touch, while keyboard and screen-reader
  * users meet one "case study" link plus the separate repository link.
+ *
+ * Hover and keyboard focus get the same response (spec §15): a raised surface,
+ * an accent edge, and, when motion is allowed, a 2 px lift with the visual
+ * easing slightly closer. With reduced motion only the colours change.
  */
+
+/** The card's visual grows a little while the card is hovered or focused. */
+const visualMotion =
+  "transition-[scale] duration-[var(--motion-reveal)] ease-[var(--ease-standard)] motion-safe:group-hover/card:scale-[1.03] motion-safe:group-focus-within/card:scale-[1.03]";
 export function ProjectCard({
   project,
   variant = "default",
@@ -27,12 +35,20 @@ export function ProjectCard({
   return (
     <article
       className={cn(
-        "group border-border bg-surface relative flex h-full flex-col overflow-hidden rounded-[var(--radius-card)] border",
-        "hover:bg-surface-raised focus-within:bg-surface-raised transition-colors duration-[var(--motion-standard)]",
+        "group/card border-border bg-surface relative flex h-full flex-col overflow-hidden rounded-[var(--radius-card)] border",
+        "hover:bg-surface-raised focus-within:bg-surface-raised hover:border-accent/30 focus-within:border-accent/30",
+        "focus-within:shadow-[0_24px_48px_-28px_rgb(0_0_0/0.9)] hover:shadow-[0_24px_48px_-28px_rgb(0_0_0/0.9)]",
+        "motion-safe:focus-within:-translate-y-0.5 motion-safe:hover:-translate-y-0.5",
+        "transition-[background-color,border-color,box-shadow,translate] duration-[var(--motion-standard)] ease-[var(--ease-standard)]",
         featured && "lg:grid lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]",
       )}
     >
-      <div className={cn("border-border border-b", featured && "lg:border-r lg:border-b-0")}>
+      <div
+        className={cn(
+          "border-border overflow-hidden border-b",
+          featured && "lg:border-r lg:border-b-0",
+        )}
+      >
         {project.cover ? (
           <div
             className={cn(
@@ -47,13 +63,14 @@ export function ProjectCard({
               sizes={
                 featured ? "(min-width: 1024px) 620px, 100vw" : "(min-width: 768px) 560px, 100vw"
               }
-              className="object-cover"
+              className={cn("object-cover", visualMotion)}
             />
           </div>
         ) : (
           <ProjectVisual
             kind={glyphFor(project.slug, project.capabilityGroups)}
             className={cn("aspect-[2/1]", featured && "lg:aspect-auto lg:h-full lg:min-h-80")}
+            glyphClassName={visualMotion}
           />
         )}
       </div>
@@ -96,7 +113,7 @@ export function ProjectCard({
             className="text-accent inline-flex items-center gap-1.5 font-medium"
           >
             View case study
-            <ArrowRight className="size-4 transition-transform duration-[var(--motion-quick)] group-hover:translate-x-0.5" />
+            <ArrowRight className="size-4 transition-[translate] duration-[var(--motion-quick)] motion-safe:group-focus-within/card:translate-x-0.5 motion-safe:group-hover/card:translate-x-0.5" />
           </span>
           {project.repoUrl ? (
             <a

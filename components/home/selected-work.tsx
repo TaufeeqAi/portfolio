@@ -14,7 +14,8 @@ export function workIntro(count: number): string {
 
 /**
  * Selected engineering work (spec §8 A): the featured project as a full-width
- * card, then the rest in a two-column grid.
+ * card, then the rest in a two-column grid. On the home page the heading, the
+ * featured card and each card in the grid reveal in reading order.
  */
 export function SelectedWork({ projects }: { projects: ProjectSummary[] }) {
   const featured = projects.find((project) => project.featured) ?? projects[0];
@@ -25,6 +26,7 @@ export function SelectedWork({ projects }: { projects: ProjectSummary[] }) {
       <Container>
         <SectionHeading
           id="work-heading"
+          reveal
           eyebrow="Work"
           title="Selected engineering work"
           intro={projects.length > 0 ? workIntro(projects.length) : undefined}
@@ -32,19 +34,19 @@ export function SelectedWork({ projects }: { projects: ProjectSummary[] }) {
 
         {featured ? (
           <>
-            <div className="mt-12">
+            <div data-reveal className="mt-12">
               <ProjectCard project={featured} variant="featured" />
             </div>
             {rest.length > 0 ? (
               <ul className="mt-5 grid gap-5 md:grid-cols-2">
                 {rest.map((project) => (
-                  <li key={project.slug}>
+                  <li key={project.slug} data-reveal>
                     <ProjectCard project={project} />
                   </li>
                 ))}
               </ul>
             ) : null}
-            <p className="mt-10">
+            <p data-reveal className="mt-10">
               <Link
                 href="/projects"
                 className="text-accent hover:text-focus inline-flex min-h-11 items-center gap-2 text-sm font-medium"

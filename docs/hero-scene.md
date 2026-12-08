@@ -22,7 +22,9 @@ tested.
 1. **Server-rendered first.** The poster, the node labels, the list of project links ("Systems in
    the constellation") and the preview panel are plain HTML and SVG. This is the whole experience
    without JavaScript or WebGL, and it is what every visitor sees first. The headline, navigation
-   and calls to action never wait for the scene.
+   and calls to action never wait for the scene. When motion is allowed, the poster assembles in a
+   short CSS intro alongside the hero text: the light, the core, the connectors, then the nodes
+   ([motion notes](motion.md)).
 2. **Capability check.** After hydration, when the browser is idle (at most 2 s later), the hero
    decides whether this device gets the scene and at which tier (below). Most of the check is free;
    the one cost is a throwaway WebGL 2 context, created and released straight away, to read the
@@ -72,7 +74,7 @@ a pixel of their labels while the camera moves.
 | State                    | What happens                                                                                                                                         |
 | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Pointer on a node        | The node grows a little and brightens inside a dashed reticle, a pulse runs along its connector, other nodes dim, and the panel previews the project |
-| Keyboard focus on a link | The same highlight and preview, with the link's focus ring; Enter opens the case study                                                               |
+| Keyboard focus on a link | The same highlight and preview, with the link's focus ring, and the camera eases a little towards the node; Enter opens the case study               |
 | Tap or click on a node   | Opens the case study                                                                                                                                 |
 | Escape                   | Clears the preview                                                                                                                                   |
 | Reduced motion           | No intro, idle motion, parallax or scroll exit; highlights change instantly                                                                          |

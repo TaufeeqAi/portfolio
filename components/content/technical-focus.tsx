@@ -15,15 +15,18 @@ export function focusIntro(groups: FocusGroup[]): string {
 
 /**
  * Technical focus (IA §4.3): capability groups. Each tool links to the case
- * studies that demonstrate it; no proficiency bars or percentages.
+ * studies that demonstrate it; no proficiency bars or percentages. `reveal`
+ * marks each group for a scroll reveal (components/motion/scroll-reveal.tsx).
  */
 export function TechnicalFocus({
   groups,
   headingLevel = 3,
+  reveal = false,
   className,
 }: {
   groups: FocusGroup[];
   headingLevel?: 2 | 3;
+  reveal?: boolean;
   className?: string;
 }) {
   const Heading = headingLevel === 2 ? "h2" : "h3";
@@ -32,6 +35,7 @@ export function TechnicalFocus({
       {groups.map((group) => (
         <li
           key={group.slug}
+          data-reveal={reveal ? "" : undefined}
           className="border-border bg-surface rounded-[var(--radius-card)] border p-6 sm:p-7"
         >
           <Heading className="text-[1.35rem] font-semibold">{group.name}</Heading>

@@ -64,6 +64,8 @@ function Toast({ item }: { item: ToastItem }) {
       onBlur={() => setPaused(false)}
       className={cn(
         "bg-surface-raised pointer-events-auto flex items-start gap-3 rounded-[var(--radius-control)] border p-4 text-sm shadow-[0_16px_40px_rgb(0_0_0/0.45)]",
+        // Slides up into place as it appears (spec §10 --motion-standard).
+        "transition-[opacity,translate] duration-[var(--motion-standard)] ease-[var(--ease-standard)] starting:translate-y-2 starting:opacity-0",
         item.tone === "success" ? "border-accent/40" : "border-danger/50",
       )}
     >
