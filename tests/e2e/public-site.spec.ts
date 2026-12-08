@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { E2E_DRAFT_SLUG, resolveLocalSupabase } from "./support/local-supabase";
 
 /**
- * Phase 5 acceptance: the public site with real seeded content, keyboard and
+ * Acceptance checks for the public site with real seeded content, keyboard and
  * touch paths, and real 404s. Needs the local stack, which the app is built against.
  */
 test.skip(!resolveLocalSupabase(), "Needs the local Supabase stack: run `pnpm db:start` first.");

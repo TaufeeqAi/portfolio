@@ -1,6 +1,6 @@
-# Information Architecture, User Flows, and Wireframes (Phase 1)
+# Information Architecture, User Flows, and Wireframes
 
-**Status:** Phase 1 deliverable · **Depends on:** product brief, decisions D1–D10 · **Feeds:** Phase 2 design, Phase 4 schema, Phase 5 pages, Phase 6 CMS
+**Status:** Approved · **Depends on:** product brief, decisions D1–D10 · **Feeds:** the visual design, the content schema, the public pages and the admin CMS
 
 ---
 
@@ -15,7 +15,7 @@ PUBLIC (primary nav: Work · About · Contact · [Résumé])
 /resume                        PDF download + HTML summary
 /contact                       Contact methods + form
 /privacy                       Contact-form data notice (footer link)
-/universe                      Opt-in immersive mode (Phase 7b; footer + hero + project-page links, never primary nav)
+/universe                      Opt-in immersive mode (footer + hero + project-page links, never primary nav)
 /404                           Not found
 
 HIDDEN UNTIL REAL CONTENT EXISTS (site_settings flag; route returns 404 while hidden)
@@ -142,9 +142,9 @@ Agent infrastructure & orchestration · Voice & multimodal · Retrieval & knowle
 
 Structured data: `Person` (name, url, sameAs GitHub/LinkedIn, alumniOf university). No `worksFor`/organization claims (no employment yet).
 
-## 7. Content schema draft (input to Phase 4)
+## 7. Content schema draft (input to the database schema)
 
-Mirrors plan §4.1 with additions from Phase 0/7b decisions:
+Mirrors plan §4.1 with additions from the product-brief and immersive-mode decisions:
 
 ```ts
 type ProjectStatus = "draft" | "published" | "archived";
@@ -176,14 +176,14 @@ type Project = {
   demoUrl: string | null;
   videoUrl: string | null;
   evidencePoint: string | null; // must cite a ledger claimId in admin
-  sceneConfig: SceneConfig | null; // Phase 7b
+  sceneConfig: SceneConfig | null; // immersive /universe mode
   publishedAt: string | null;
   createdAt: string;
   updatedAt: string;
 };
 ```
 
-Added vs plan v1.1: `category`, `ownership`, `goals`, `coverAlt`, `videoUrl`, `capabilityGroups`, `evidencePoint`. Phase 4 decides final column types and constraints.
+Added vs plan v1.1: `category`, `ownership`, `goals`, `coverAlt`, `videoUrl`, `capabilityGroups`, `evidencePoint`. The database migrations decide final column types and constraints.
 
 ## 8. Wireframes
 
@@ -248,7 +248,7 @@ Mobile: breadcrumb → header block → tags wrap → collapsible "On this page"
 │ Social links │ │ │ Problem · Goals · Architecture · Workflow ·     │ │
 │ Media        │ │ │ Decisions · Evaluation · Limitations · Lessons  │ │
 │ Messages (3) │ │ └─────────────────────────────────────────────────┘ │
-│ Settings     │ │ ┌ Media ┐ ┌ Links ┐ ┌ Scene config (7b) ┐            │
+│ Settings     │ │ ┌ Media ┐ ┌ Links ┐ ┌ Scene config ┐                 │
 │              │ │ Publish checklist: ✓ title ✓ summary ✗ cover alt …  │
 │ Sign out     │ │                       Unsaved changes • [Save draft] │
 └──────────────┘ └──────────────────────────────────────────────────────┘
@@ -270,9 +270,9 @@ Messages      [Unread 3] [Read] [Archived]        Search […………]
 
 Mobile/tablet: list and detail become separate views with a back control.
 
-## 9. Phase 1 acceptance check
+## 9. Acceptance check
 
-| Criterion (plan Phase 1 R)                                     | Status                                  |
+| Criterion (from the plan)                                      | Status                                  |
 | -------------------------------------------------------------- | --------------------------------------- |
 | All required routes and journeys represented                   | ✓ §1–2                                  |
 | Recruiter reaches project, résumé, contact without 3D          | ✓ §2.1                                  |

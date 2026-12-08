@@ -16,7 +16,7 @@ import {
 
 /**
  * Pure row → content mapping. Kept free of I/O so it can be unit-tested and
- * shared by the public pages and (Phase 6) the admin preview.
+ * shared by the public pages and the admin preview.
  *
  * Queries name their columns (never `*`): a database that is behind the code,
  * such as a hosted project missing a migration, then fails with PostgREST's

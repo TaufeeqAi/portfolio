@@ -1,6 +1,6 @@
 # Product Brief — Taufeeq Ahmad Portfolio
 
-**Status:** Draft for sign-off (Phase 0)
+**Status:** Approved
 **Owner:** Taufeeq Ahmad
 **Related:** [master-implementation-plan.md](master-implementation-plan.md) · [decisions.md](internal/decisions.md) (internal) · [claims-ledger.md](internal/claims-ledger.md) (internal) · [content-inventory.md](internal/content-inventory.md) (internal)
 

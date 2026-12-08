@@ -1,6 +1,6 @@
 # Security model
 
-**Status:** Phase 4 deliverable, updated with the admin CMS · **Applies to:** Supabase (Postgres, Auth, Storage) and the Next.js admin area
+**Status:** Current, updated with the admin CMS · **Applies to:** Supabase (Postgres, Auth, Storage) and the Next.js admin area
 **Source of truth:** `supabase/migrations/` (grants, policies, buckets) and `supabase/tests/database/` (proof).
 If this document and the migrations disagree, the migrations win. Fix the document.
 
@@ -68,7 +68,7 @@ What this means in practice:
 - A draft or archived project, and everything attached to it, is invisible to visitors.
 - A signed-in non-admin sees exactly what an anonymous visitor sees and can change nothing. Their
   updates and deletes match zero rows; their inserts are rejected.
-- Nobody can write to the inbox through the API, including the admin. The Phase 9 contact form will
+- Nobody can write to the inbox through the API, including the admin. The planned contact form will
   insert from the server after validation, spam checks and rate limiting (§7).
 - An admin can triage a message but can't rewrite what the sender wrote.
 - `public.reorder_rows(table, ids)` saves a list's order in one statement. It runs with the caller's
@@ -172,13 +172,13 @@ become a way to lock the owner out.
 
 ## 7. Secrets inventory
 
-| Variable                               | Sensitivity                         | Where it lives                      | Used by                                                                       |
-| -------------------------------------- | ----------------------------------- | ----------------------------------- | ----------------------------------------------------------------------------- |
-| `NEXT_PUBLIC_SUPABASE_URL`             | Public                              | `.env.local`, Vercel                | App (browser and server)                                                      |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Public by design; RLS makes it safe | `.env.local`, Vercel                | App (browser and server)                                                      |
-| `SUPABASE_SECRET_KEY`                  | **Secret**; bypasses RLS            | `.env.local`, Vercel (from Phase 9) | Server only, the uses listed below                                            |
-| `SUPABASE_DB_URL`                      | **Secret**; database owner          | `.env.local` only. Never on Vercel  | `pnpm db:push`, `db:dump`, `admin:grant`, `admin:password`, `admin:reset-2fa` |
-| `SUPABASE_DB_CA_CERT`                  | Not secret (a file path)            | `.env.local`                        | Scripts, to verify the database's TLS certificate                             |
+| Variable                               | Sensitivity                         | Where it lives                                     | Used by                                                                       |
+| -------------------------------------- | ----------------------------------- | -------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_SUPABASE_URL`             | Public                              | `.env.local`, Vercel                               | App (browser and server)                                                      |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Public by design; RLS makes it safe | `.env.local`, Vercel                               | App (browser and server)                                                      |
+| `SUPABASE_SECRET_KEY`                  | **Secret**; bypasses RLS            | `.env.local`, Vercel (once the contact form ships) | Server only, the uses listed below                                            |
+| `SUPABASE_DB_URL`                      | **Secret**; database owner          | `.env.local` only. Never on Vercel                 | `pnpm db:push`, `db:dump`, `admin:grant`, `admin:password`, `admin:reset-2fa` |
+| `SUPABASE_DB_CA_CERT`                  | Not secret (a file path)            | `.env.local`                                       | Scripts, to verify the database's TLS certificate                             |
 
 Local-stack keys printed by `supabase start` are fixed demo values that only work against
 `127.0.0.1`. The end-to-end test passwords in `tests/e2e/support/local-supabase.ts` exist only in
@@ -186,7 +186,7 @@ the local stack.
 
 **Secret-key policy.** The secret key may be used only:
 
-- by the Phase 9 contact route handler, to insert a validated message into `contact_messages`; and
+- by the planned contact route handler, to insert a validated message into `contact_messages`; and
 - by future server-only jobs that have no user session, each added to this list with its reason.
 
 It must never be imported by a client component or prefixed `NEXT_PUBLIC_`, and it must never be
@@ -290,12 +290,12 @@ database, and row counts and content checksums matched exactly.
 ## 12. Operational notes
 
 **Free-plan pausing.** Supabase pauses Free-plan projects after a period of inactivity, currently
-about a week. A paused project serves no data until it is restored from the dashboard. Phase 12
-decides how the deployed site handles this.
+about a week. A paused project serves no data until it is restored from the dashboard. The deployment runbook
+will decide how the deployed site handles this.
 
 **Brute force.** Sign-in relies on Supabase Auth's rate limits, a long password and the generic error
 message. Server Actions call Supabase from the server, so the limits count the server's requests, not
-each visitor's. App-level throttling for sign-in should be added alongside the Phase 9 contact-form
+each visitor's. App-level throttling for sign-in should be added alongside the contact-form
 rate limiter.
 
 **Two-factor authentication** is available and recommended: while two-step sign-in is on, admin

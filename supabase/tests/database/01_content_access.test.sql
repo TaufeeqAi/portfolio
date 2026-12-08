@@ -1,4 +1,4 @@
--- Phase 4 acceptance: anonymous, authenticated non-admin, and admin access.
+-- Access checks: anonymous, authenticated non-admin, and admin access.
 -- Runs in one transaction and rolls back; nothing persists.
 begin;
 create extension if not exists pgtap with schema extensions;

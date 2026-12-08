@@ -11,7 +11,7 @@ export const metadata: Metadata = pageMetadata({
 
 /**
  * Describes the site exactly as built. Update it whenever data handling changes,
- * and before the contact form (Phase 9) goes live.
+ * and before the contact form goes live.
  */
 export default function PrivacyPage() {
   return (

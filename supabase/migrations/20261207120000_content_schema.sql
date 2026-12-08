@@ -1,4 +1,4 @@
--- Phase 4 · Content model
+-- Content model
 -- Tables, constraints, indexes and triggers. Access control (grants, RLS,
 -- policies) lives in the next migration so each concern is reviewable alone.
 --

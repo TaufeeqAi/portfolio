@@ -6,7 +6,7 @@ Planning documents live in [`docs/`](docs/) — start with the [master implement
 ## Stack
 
 Next.js 16 (App Router, Cache Components) · React 19 · TypeScript (strict) · Tailwind CSS 4 ·
-React Three Fiber + Drei · GSAP · Supabase (Postgres, Auth, Storage — from Phase 4) · Zod ·
+React Three Fiber + Drei · GSAP · Supabase (Postgres, Auth, Storage) · Zod ·
 Vitest + Testing Library · Playwright · Vercel.
 
 > **Next.js 16 notes for contributors:** Middleware is now `proxy.ts`; error boundaries receive
@@ -61,29 +61,29 @@ directly to Supabase Storage; a file a page still uses can't be deleted.
 
 ## Scripts
 
-| Script                         | Purpose                                                                                                                                                     |
-| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm dev`                     | Development server                                                                                                                                          |
-| `pnpm dev:local`               | Development server against the local Supabase stack (`pnpm db:start` first)                                                                                 |
-| `pnpm build` / `pnpm start`    | Production build / serve                                                                                                                                    |
-| `pnpm typecheck`               | Generate route types, then `tsc --noEmit`                                                                                                                   |
-| `pnpm lint`                    | ESLint (Next core-web-vitals + TypeScript)                                                                                                                  |
-| `pnpm format` / `format:check` | Prettier (with Tailwind class sorting)                                                                                                                      |
-| `pnpm test`                    | Vitest unit/integration tests                                                                                                                               |
-| `pnpm test:e2e`                | Playwright (first run: `pnpm exec playwright install chromium`)                                                                                             |
-| `pnpm check`                   | Typecheck, lint, unit tests and build                                                                                                                       |
-| `pnpm verify`                  | Everything, in order: the checks above, local database tests, browser tests, build, then the hosted-project probe. Needs Docker. Run before closing a phase |
-| `pnpm db:start` / `db:stop`    | Start or stop the local Supabase stack                                                                                                                      |
-| `pnpm db:reset`                | Rebuild the local database from migrations and the seed                                                                                                     |
-| `pnpm db:test`                 | pgTAP tests: RLS, content rules, storage (local stack)                                                                                                      |
-| `pnpm db:lint`                 | Schema linter for `public` and `private`                                                                                                                    |
-| `pnpm db:types`                | Regenerate `lib/supabase/database.types.ts` from the local schema                                                                                           |
-| `pnpm db:push`                 | Apply pending migrations to the hosted project (`--dry-run` first)                                                                                          |
-| `pnpm db:dump`                 | Back up the hosted database to `backups/` (gitignored)                                                                                                      |
-| `pnpm admin:grant`             | List, grant or revoke admin access (`--local` for the local stack)                                                                                          |
-| `pnpm admin:password`          | Set a new password at a hidden prompt and sign out every session (`--local` also creates the account if it's missing)                                       |
-| `pnpm admin:reset-2fa`         | Remove an account's authenticator and sign out every session, after a lost phone (`--local` for the local stack)                                            |
-| `pnpm check:hosted`            | Probe the hosted project with the publishable key only                                                                                                      |
+| Script                         | Purpose                                                                                                                                                       |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm dev`                     | Development server                                                                                                                                            |
+| `pnpm dev:local`               | Development server against the local Supabase stack (`pnpm db:start` first)                                                                                   |
+| `pnpm build` / `pnpm start`    | Production build / serve                                                                                                                                      |
+| `pnpm typecheck`               | Generate route types, then `tsc --noEmit`                                                                                                                     |
+| `pnpm lint`                    | ESLint (Next core-web-vitals + TypeScript)                                                                                                                    |
+| `pnpm format` / `format:check` | Prettier (with Tailwind class sorting)                                                                                                                        |
+| `pnpm test`                    | Vitest unit/integration tests                                                                                                                                 |
+| `pnpm test:e2e`                | Playwright (first run: `pnpm exec playwright install chromium`)                                                                                               |
+| `pnpm check`                   | Typecheck, lint, unit tests and build                                                                                                                         |
+| `pnpm verify`                  | Everything, in order: the checks above, local database tests, browser tests, build, then the hosted-project probe. Needs Docker. Run before pushing to `main` |
+| `pnpm db:start` / `db:stop`    | Start or stop the local Supabase stack                                                                                                                        |
+| `pnpm db:reset`                | Rebuild the local database from migrations and the seed                                                                                                       |
+| `pnpm db:test`                 | pgTAP tests: RLS, content rules, storage (local stack)                                                                                                        |
+| `pnpm db:lint`                 | Schema linter for `public` and `private`                                                                                                                      |
+| `pnpm db:types`                | Regenerate `lib/supabase/database.types.ts` from the local schema                                                                                             |
+| `pnpm db:push`                 | Apply pending migrations to the hosted project (`--dry-run` first)                                                                                            |
+| `pnpm db:dump`                 | Back up the hosted database to `backups/` (gitignored)                                                                                                        |
+| `pnpm admin:grant`             | List, grant or revoke admin access (`--local` for the local stack)                                                                                            |
+| `pnpm admin:password`          | Set a new password at a hidden prompt and sign out every session (`--local` also creates the account if it's missing)                                         |
+| `pnpm admin:reset-2fa`         | Remove an account's authenticator and sign out every session, after a lost phone (`--local` for the local stack)                                              |
+| `pnpm check:hosted`            | Probe the hosted project with the publishable key only                                                                                                        |
 
 **End-to-end tests** build the app on port 3100. They need the local stack: the build runs against
 it, and global setup adds throwaway accounts (an admin per admin spec, each with its own
@@ -140,4 +140,4 @@ or quality metrics are published without a committed, reproducible evaluation (d
 
 ## Deployment
 
-Vercel (Hobby) + Supabase (Free). Runbook arrives in Phase 12.
+Vercel (Hobby) + Supabase (Free). A deployment runbook will be added before launch.

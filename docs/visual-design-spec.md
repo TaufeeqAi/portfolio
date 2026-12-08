@@ -1,7 +1,7 @@
 # Taufeeq Ahmad — Portfolio Visual Design Specification
 
 **Version:** 1.1  
-**Status:** Phase 2 design baseline  
+**Status:** Design baseline  
 **Changelog:** v1.1 — five flagships (D8), no launch metrics (D9), two visual-intensity levels with sci-fi `/universe` (D5), hybrid navigation (D1), contact form fields (D3), five-node constellation layout, Agent Compute Fabric node metaphor, featured-card grid.  
 **Primary audience:** Recruiters and engineering hiring managers hiring AI Engineers, Agentic AI Engineers, and Full-Stack AI Developers  
 **Visual direction:** AI Systems Universe — premium, dark, technically grounded, immersive but recruiter-first
@@ -37,10 +37,10 @@ The immersive 3D experience is the site's visual signature. It is not the conten
 
 ### Two intensity levels (D5)
 
-| Level                | Where                                   | Treatment                                                                                                                                         |
-| -------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Restrained**       | Homepage hero, all content pages        | As specified in this document: one signature scene, editorial layout, minimal glow                                                                |
-| **Cinematic sci-fi** | Opt-in `/universe` only (plan Phase 7b) | Custom shaders, holographic materials, data-packet particle flows along real pipeline paths, selective bloom, depth of field, camera fly-throughs |
+| Level                | Where                            | Treatment                                                                                                                                         |
+| -------------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Restrained**       | Homepage hero, all content pages | As specified in this document: one signature scene, editorial layout, minimal glow                                                                |
+| **Cinematic sci-fi** | Opt-in `/universe` only          | Custom shaders, holographic materials, data-packet particle flows along real pipeline paths, selective bloom, depth of field, camera fly-throughs |
 
 **Rule for both: sci-fi in craft, not clichés.** Every visual element maps to a real system component, data flow, or documented design decision. Excluded everywhere: dashboards full of fake metrics or telemetry, glitch text, random floating code, decorative terminal windows, custom cursors, autoplaying sound, stock-looking robot imagery, and literal space-game or cockpit framing.
 
@@ -621,7 +621,7 @@ Use draft/published states and preview capabilities. Public visitors should only
 
 ---
 
-## 13. Acceptance criteria for the design phase
+## 13. Design acceptance criteria
 
 The design is ready to implement when all of the following are true:
 
@@ -673,7 +673,7 @@ The design is ready to implement when all of the following are true:
 
 ---
 
-## 15. Component inventory (Phase 2)
+## 15. Component inventory
 
 Every component lists required states. Hover is never the only way to reveal information.
 
@@ -703,7 +703,7 @@ Every component lists required states. Hover is never the only way to reveal inf
 
 Build order: implement with Tailwind + shadcn/ui primitives only where a primitive adds accessibility behavior (dialog, select, toast); keep presentational components hand-written.
 
-## 16. Accessibility checklist (Phase 2 gate, re-verified in Phase 11)
+## 16. Accessibility checklist (set at design sign-off, re-verified in the final audit)
 
 **Contrast** (computed, WCAG 2.2):
 
@@ -732,8 +732,8 @@ All pairs pass AA for normal text (≥ 4.5). `text-subtle` v1.0 (`#748392`) fail
 - [ ] No content available only on hover; no flashing > 3/s.
 - [ ] Images: meaningful alt; decorative images `alt=""`.
 
-Unchecked items are implementation-time checks (Phases 5–8) verified in Phase 11.
+Unchecked items are checked as the pages, admin and scenes are built, then verified again in the final accessibility audit.
 
 ## 17. High-fidelity references
 
-No separate mockup tool is used. High-fidelity references are produced as coded pages (Phase 5) against this spec and reviewed in the browser at 390, 768, 1280 and 1440 px; screenshots of approved states are stored with the release notes. This keeps design and implementation from drifting.
+No separate mockup tool is used. High-fidelity references are produced as coded pages against this spec and reviewed in the browser at 390, 768, 1280 and 1440 px; screenshots of approved states are stored with the release notes. This keeps design and implementation from drifting.

@@ -1,5 +1,5 @@
 /**
- * Controlled admin provisioning (plan Phase 4.3). There is no API path to the
+ * Controlled admin provisioning. There is no API path to the
  * admin allowlist; this script writes it with the database owner's credentials.
  *
  *   pnpm admin:grant --list                 list auth users and their admin status

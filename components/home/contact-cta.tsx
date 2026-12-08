@@ -3,7 +3,7 @@ import { ContactMethods } from "@/components/content/contact-methods";
 import { Container } from "@/components/ui/container";
 import { SectionHeading } from "@/components/ui/section-heading";
 
-/** Contact (spec §8 D). The form arrives with Phase 9; until then, direct methods only. */
+/** Contact (spec §8 D). Direct methods only until the contact form is built. */
 export function ContactCta({ email, links }: { email: string | null; links: SocialLink[] }) {
   return (
     <section aria-labelledby="contact-heading" className="py-20 md:py-28">

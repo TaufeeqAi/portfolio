@@ -1,4 +1,4 @@
--- Phase 4 · Storage
+-- Storage
 --
 -- Two public-read buckets. Public objects are served by URL without policies;
 -- there is deliberately no anon SELECT policy, so buckets cannot be listed.

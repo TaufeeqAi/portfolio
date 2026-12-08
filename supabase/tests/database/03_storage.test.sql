@@ -1,4 +1,4 @@
--- Phase 4 acceptance: storage buckets and object policies.
+-- Storage buckets and object policies.
 begin;
 create extension if not exists pgtap with schema extensions;
 select plan(9);

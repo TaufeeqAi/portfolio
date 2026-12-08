@@ -1,4 +1,4 @@
--- Phase 5 · Fields the public pages need
+-- Fields the public pages need
 --
 -- profile.bio and profile.interests feed /about (interests are listed as
 -- interests, never as completed research). project_media width/height let a

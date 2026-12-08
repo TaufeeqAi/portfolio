@@ -1,11 +1,11 @@
--- Phase 4 · Access control
+-- Access control
 --
 -- Model (docs/security-model.md):
 --   anon           read published / visible portfolio content only
 --   authenticated  same reads; writes succeed only for allowlisted admins (RLS)
 --   admin          an authenticated user listed in public.admin_users
 --   service_role   server-only; used solely where no user session exists
---                  (the contact form insert in Phase 9)
+--                  (the contact form's insert, once it is built)
 --
 -- Privileges are granted explicitly. This project does not auto-expose new
 -- tables, and the default TRUNCATE/REFERENCES/TRIGGER grants are revoked

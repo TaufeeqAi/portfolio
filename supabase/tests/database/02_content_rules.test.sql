@@ -1,4 +1,4 @@
--- Phase 4/5 acceptance: content rules enforced by the database itself.
+-- Content rules enforced by the database itself.
 begin;
 create extension if not exists pgtap with schema extensions;
 select plan(24);
