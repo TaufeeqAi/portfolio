@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./support/test";
 import { enterPassword, signedInClient, signInAsAdmin, totpSecretFor } from "./support/admin";
 import { E2E_2FA_ADMIN, E2E_DRAFT_SLUG, resolveLocalSupabase } from "./support/local-supabase";
 import { totp } from "./support/totp";

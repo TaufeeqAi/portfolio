@@ -195,7 +195,10 @@ function EmptyInbox({ query }: { query: InboxQuery }) {
   if (query.q) {
     return (
       <EmptyState title={`No messages match “${query.q}”`}>
-        <Link href={inboxHref({ view: query.view })} className="text-accent hover:text-focus">
+        <Link
+          href={inboxHref({ view: query.view })}
+          className="text-accent hover:text-focus underline underline-offset-4"
+        >
           Clear the search
         </Link>
       </EmptyState>
@@ -257,7 +260,7 @@ export function MessageDetail({ message, listHref }: { message: InboxMessage; li
             <h2 className="text-2xl font-semibold break-words">{message.name}</h2>
             <a
               href={reply}
-              className="text-accent hover:text-focus mt-1 inline-block wrap-anywhere"
+              className="text-accent hover:text-focus mt-1 inline-block wrap-anywhere underline underline-offset-4"
             >
               {message.email}
             </a>

@@ -187,7 +187,7 @@ export function ResumeEditor({
             href={resume.url}
             target="_blank"
             rel="noreferrer"
-            className="text-accent hover:text-focus font-mono text-sm break-all"
+            className="text-accent hover:text-focus font-mono text-sm break-all underline underline-offset-4"
           >
             {resume.name}
           </a>

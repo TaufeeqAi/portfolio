@@ -73,7 +73,10 @@ async function ExperienceList() {
           <>
             The Experience page is switched off, so published roles aren&apos;t shown yet. Turn it
             on in{" "}
-            <Link href="/admin/settings" className="text-accent hover:text-focus">
+            <Link
+              href="/admin/settings"
+              className="text-accent hover:text-focus underline underline-offset-4"
+            >
               Settings
             </Link>{" "}
             when you&apos;re ready.

@@ -148,6 +148,39 @@ check(
   listing.error?.message ?? `${listing.data?.length ?? 0} object(s) listed`,
 );
 
+// 7. The GraphQL endpoint, where it is switched on, sits behind the same grants and policies.
+async function graphqlRows(collection: string, selection: string, filter = ""): Promise<string> {
+  try {
+    const response = await fetch(`${url}/graphql/v1`, {
+      method: "POST",
+      headers: { apikey: key!, "content-type": "application/json" },
+      body: JSON.stringify({
+        query: `{ ${collection}${filter} { edges { node { ${selection} } } } }`,
+      }),
+    });
+    const body = (await response.json().catch(() => null)) as {
+      data?: Record<string, { edges?: unknown[] } | null> | null;
+    } | null;
+    const rows = body?.data?.[collection]?.edges?.length ?? 0;
+    return rows > 0 ? `${rows} ROW(S) RETURNED` : `no rows (HTTP ${response.status})`;
+  } catch {
+    return "no rows (endpoint unreachable)";
+  }
+}
+
+const graphqlInbox = await graphqlRows("contact_messagesCollection", "id");
+check("anon reads no message through GraphQL", graphqlInbox.startsWith("no rows"), graphqlInbox);
+const graphqlDrafts = await graphqlRows(
+  "projectsCollection",
+  "slug",
+  "(filter: { status: { neq: published } })",
+);
+check(
+  "anon reads no unpublished project through GraphQL",
+  graphqlDrafts.startsWith("no rows"),
+  graphqlDrafts,
+);
+
 let failed = 0;
 for (const r of results) {
   if (!r.ok) failed += 1;

@@ -218,7 +218,10 @@ async function MediaLibrary() {
                           <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
                             {usedBy.map((entry) => (
                               <li key={entry.label}>
-                                <Link href={entry.href} className="text-accent hover:text-focus">
+                                <Link
+                                  href={entry.href}
+                                  className="text-accent hover:text-focus underline underline-offset-4"
+                                >
                                   {entry.label}
                                 </Link>
                               </li>

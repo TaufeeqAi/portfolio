@@ -192,7 +192,10 @@ async function Dashboard() {
           {drafts.length === 0 ? (
             <p className="text-text-muted text-sm">
               No drafts.{" "}
-              <Link href="/admin/projects/new" className="text-accent hover:text-focus">
+              <Link
+                href="/admin/projects/new"
+                className="text-accent hover:text-focus underline underline-offset-4"
+              >
                 Start a new project
               </Link>
               .

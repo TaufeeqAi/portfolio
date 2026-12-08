@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./support/test";
 import { createClient } from "@supabase/supabase-js";
 import { enterPassword, signedInClient, signInAsAdmin, totpSecretFor } from "./support/admin";
 import {
@@ -132,8 +132,21 @@ test.describe("the owner's two-step sign-in", () => {
     // Global setup adds a draft project: only an admin session can count it.
     await expect(page.getByRole("listitem").filter({ hasText: "Drafts" })).toContainText(/[1-9]/);
 
+    // The session lives in cookies no script on the page can read.
+    const session = (await page.context().cookies()).filter((cookie) => /^sb-/.test(cookie.name));
+    expect(session.length).toBeGreaterThan(0);
+    for (const cookie of session) {
+      expect(cookie.httpOnly, cookie.name).toBe(true);
+      expect(cookie.sameSite, cookie.name).toBe("Lax");
+    }
+    expect(await page.evaluate(() => document.cookie)).not.toMatch(/sb-/);
+
     await page.getByRole("button", { name: "Sign out" }).click();
     await expect(page).toHaveURL(/\/admin\/login$/);
+    // Signing out removes them.
+    expect((await page.context().cookies()).filter((cookie) => /^sb-/.test(cookie.name))).toEqual(
+      [],
+    );
     await page.goto("/admin");
     await expect(page).toHaveURL(/\/admin\/login$/);
   });

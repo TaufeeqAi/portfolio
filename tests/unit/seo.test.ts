@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { SITE_OG_IMAGE, jsonLdString, pageMetadata, personJsonLd } from "@/lib/seo";
+import {
+  SITE_OG_IMAGE,
+  caseStudyJsonLd,
+  jsonLdString,
+  pageMetadata,
+  personJsonLd,
+} from "@/lib/seo";
 import { publicStorageUrl } from "@/lib/storage";
 
 describe("jsonLdString", () => {
@@ -24,6 +30,37 @@ describe("personJsonLd", () => {
     ]);
     expect(data).not.toHaveProperty("worksFor");
     expect(data).not.toHaveProperty("jobTitle");
+  });
+});
+
+describe("caseStudyJsonLd", () => {
+  it("describes the page and its place in the site, with no dates, ratings or organisations", () => {
+    const data = caseStudyJsonLd({
+      slug: "emma",
+      title: "EMMA",
+      description: "A voice receptionist prototype.",
+      keywords: ["LangGraph", "LiveKit"],
+    });
+    const [work, breadcrumb] = data["@graph"];
+    expect(work).toMatchObject({
+      "@type": "CreativeWork",
+      name: "EMMA",
+      keywords: "LangGraph, LiveKit",
+      author: { "@type": "Person", name: "Taufeeq Ahmad" },
+    });
+    expect(JSON.stringify(work)).toMatch(/\/projects\/emma"/);
+    expect(breadcrumb).toMatchObject({ "@type": "BreadcrumbList" });
+    const text = JSON.stringify(data);
+    for (const claim of ["datePublished", "aggregateRating", "publisher", "worksFor"]) {
+      expect(text).not.toContain(claim);
+    }
+  });
+
+  it("leaves keywords out when there are none", () => {
+    const [work] = caseStudyJsonLd({ slug: "x", title: "X", description: "", keywords: [] })[
+      "@graph"
+    ];
+    expect(work).not.toHaveProperty("keywords");
   });
 });
 

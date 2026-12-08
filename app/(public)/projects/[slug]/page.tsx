@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Suspense } from "react";
 import { getProject, getPublishedProjects, getSiteSettings } from "@/lib/content/queries";
-import { pageMetadata } from "@/lib/seo";
+import { caseStudyJsonLd, pageMetadata } from "@/lib/seo";
+import { JsonLd } from "@/components/content/json-ld";
 import { CaseStudyArticle } from "@/components/projects/case-study-article";
-import { CaseStudySkeleton } from "@/components/projects/case-study-skeleton";
 
 /** Returned when nothing is published yet: Cache Components needs at least one param. */
 const PLACEHOLDER_SLUG = "__placeholder__";
@@ -31,21 +30,12 @@ export async function generateMetadata({
 }
 
 /**
- * The slug is URL data. Awaiting it here would tie the route's App Shell — the
- * instant UI every case-study link shares — to a single URL, so only the part
- * that needs it waits, behind the skeleton. Published slugs are prerendered:
- * a direct visit still gets the whole case study as static HTML, and links
- * that prefetch (cards, previous/next) carry it before the click.
+ * Published slugs are prerendered (generateStaticParams), and the slug is
+ * awaited here, at the top, so each one's HTML is the whole case study: nothing
+ * waits behind a placeholder for a script to reveal it. It reads the same
+ * with JavaScript off, and the first paint already holds the article.
  */
-export default function CaseStudyPage({ params }: PageProps<"/projects/[slug]">) {
-  return (
-    <Suspense fallback={<CaseStudySkeleton />}>
-      <CaseStudy params={params} />
-    </Suspense>
-  );
-}
-
-async function CaseStudy({ params }: { params: PageProps<"/projects/[slug]">["params"] }) {
+export default async function CaseStudyPage({ params }: PageProps<"/projects/[slug]">) {
   const { slug } = await params;
   const [project, projects, settings] = await Promise.all([
     getProject(slug),
@@ -59,11 +49,21 @@ async function CaseStudy({ params }: { params: PageProps<"/projects/[slug]">["pa
   const next = index >= 0 && index < projects.length - 1 ? projects[index + 1] : undefined;
 
   return (
-    <CaseStudyArticle
-      project={project}
-      previous={previous}
-      next={next}
-      universe={settings.sections.universe && project.sceneConfig !== null}
-    />
+    <>
+      <JsonLd
+        data={caseStudyJsonLd({
+          slug: project.slug,
+          title: project.title,
+          description: project.tagline || project.summary,
+          keywords: project.tags,
+        })}
+      />
+      <CaseStudyArticle
+        project={project}
+        previous={previous}
+        next={next}
+        universe={settings.sections.universe && project.sceneConfig !== null}
+      />
+    </>
   );
 }

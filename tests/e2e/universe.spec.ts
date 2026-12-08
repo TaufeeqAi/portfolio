@@ -1,4 +1,6 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./support/test";
+import { tabTo } from "./support/keyboard";
 import { E2E_DRAFT_SLUG, resolveLocalSupabase } from "./support/local-supabase";
 
 /**
@@ -206,6 +208,28 @@ test.describe("the HTML universe", () => {
     await expect(emmaButton(page), "focus returns to the system it left").toBeFocused();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("link", { name: "Exit" })).toBeFocused();
+  });
+
+  test("keyboard: on to the case study, back to the same system, and out", async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, "Once is enough.");
+    await disableWebGL(page);
+    await page.goto("/universe?project=emma&stage=rerank");
+    await tabTo(page, panel(page).getByRole("link", { name: "Read the full case study for EMMA" }));
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/\/projects\/emma$/);
+    await expect(page.getByRole("heading", { level: 1, name: "EMMA" })).toBeVisible();
+
+    // Back returns to the system and stage the visitor left.
+    await page.goBack();
+    await expect(page).toHaveURL(/\/universe\?project=emma&stage=rerank$/);
+    await expect(selectedStage(page)).toContainText("Cross-encoder rerank");
+    await tabTo(page, page.getByRole("link", { name: "Exit" }));
+    await page.keyboard.press("Enter");
+    await expect(page).not.toHaveURL(/\/universe/);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   });
 
   test("Back and Exit leave the universe for the page the visitor came from", async ({ page }) => {

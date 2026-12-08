@@ -47,7 +47,7 @@ export function Hero({
             </Eyebrow>
             <h1
               id="hero-heading"
-              className="intro-rise mt-6 text-[clamp(2.5rem,10vw,3.25rem)] leading-[1.02] font-semibold md:text-[clamp(3rem,4.4vw,4.25rem)]"
+              className="intro-lift mt-6 text-[clamp(2.5rem,10vw,3.25rem)] leading-[1.02] font-semibold md:text-[clamp(3rem,4.4vw,4.25rem)]"
               style={line(1)}
             >
               {hero.headline}

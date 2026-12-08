@@ -1,7 +1,8 @@
 import "server-only";
 import { createServerClient } from "@supabase/ssr";
 import { io } from "next/cache";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
+import { sessionCookieOptions } from "./cookie-options";
 import type { Database } from "./database.types";
 import { getSupabasePublicEnv } from "./env";
 
@@ -19,6 +20,9 @@ export async function createSupabaseServerClient() {
   // time first (node_modules/next/dist/docs/app/api-reference/functions/io.md).
   await io();
   const { url, publishableKey } = getSupabasePublicEnv();
+  // Next.js and the host's proxy both record how the request arrived.
+  const forwarded = (await headers()).get("x-forwarded-proto")?.split(",")[0]?.trim();
+  const https = forwarded ? forwarded === "https" : process.env.NODE_ENV === "production";
 
   return createServerClient<Database>(url, publishableKey, {
     cookies: {
@@ -28,7 +32,7 @@ export async function createSupabaseServerClient() {
       setAll(cookiesToSet) {
         try {
           for (const { name, value, options } of cookiesToSet) {
-            cookieStore.set(name, value, options);
+            cookieStore.set(name, value, sessionCookieOptions(options, https));
           }
         } catch {
           // Server Components cannot write cookies. proxy.ts refreshes the

@@ -1,6 +1,6 @@
 # Security model
 
-**Status:** Current, updated with the contact form · **Applies to:** Supabase (Postgres, Auth, Storage) and the Next.js admin area
+**Status:** Current, updated with the [security review](security-review.md) · **Applies to:** Supabase (Postgres, Auth, Storage) and the Next.js admin area
 **Source of truth:** `supabase/migrations/` (grants, policies, buckets) and `supabase/tests/database/` (proof).
 If this document and the migrations disagree, the migrations win. Fix the document.
 
@@ -171,6 +171,47 @@ and experience can be archived instead of deleted, and other entries hidden.
 
 **Sign-in errors** are one generic message, so the form never reveals whether an account exists.
 
+**Session cookies.** The session lives in cookies that are `HttpOnly`, `SameSite=Lax`, and `Secure`
+whenever the site is served over HTTPS (`lib/supabase/cookie-options.ts`). No script on a page can
+read them: the browser never talks to the database, so nothing in it needs the session. "Sign out"
+ends every session of the account and removes the cookies.
+
+**Response headers.** Every response, from any route, carries the headers built in
+[`lib/security/headers.ts`](../lib/security/headers.ts) and set in `next.config.ts`:
+
+| Header                       | Value, and what it does                                                                                                   |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `Content-Security-Policy`    | Below                                                                                                                     |
+| `Strict-Transport-Security`  | Two years, subdomains included: browsers use HTTPS only                                                                   |
+| `X-Content-Type-Options`     | `nosniff`: a file is never treated as a type it didn't declare                                                            |
+| `X-Frame-Options`            | `DENY`: no site can show this one in a frame (also `frame-ancestors 'none'`)                                              |
+| `Referrer-Policy`            | `strict-origin-when-cross-origin`: other sites learn the origin, never the page                                           |
+| `Cross-Origin-Opener-Policy` | `same-origin`: a window opened from elsewhere can't reach into this one                                                   |
+| `Permissions-Policy`         | Camera, microphone, location, payment, USB, motion sensors and screen capture are off for the site and anything it embeds |
+
+`X-Powered-By` is not sent.
+
+The Content Security Policy:
+
+| Directive                                              | Allows                                                                                                        |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| `default-src`, `font-src`, `media-src`, `manifest-src` | This site only                                                                                                |
+| `script-src`, `style-src`                              | This site, and inline (see below). No `eval` outside `next dev`                                               |
+| `img-src`                                              | This site, the Supabase project (uploaded images), `data:` and `blob:`                                        |
+| `connect-src`                                          | This site only. On `/admin/*`, also Storage's signed-upload endpoint, where the upload form sends a file (§8) |
+| `worker-src`                                           | This site and `blob:` (the 3D scenes)                                                                         |
+| `frame-src`, `object-src`                              | Nothing                                                                                                       |
+| `base-uri`, `form-action`                              | This site only                                                                                                |
+| `frame-ancestors`                                      | Nobody                                                                                                        |
+| `upgrade-insecure-requests`                            | Present when the site's address is HTTPS                                                                      |
+
+Inline scripts and styles are allowed because the public pages are prerendered: the inline scripts
+that hydrate them can't carry a per-request nonce without rendering every page per request. So the
+policy limits where code comes from and where data can go; what prevents injection is that stored
+content is never rendered as HTML (the [review](security-review.md) lists this as an accepted risk).
+A change that makes a page load or contact something new fails the browser tests, which watch for
+policy refusals on every page they open.
+
 **Password recovery** has no email path. The owner sets a new password with `pnpm admin:password`,
 which needs the database owner's credentials, hashes the password locally with bcrypt (the plaintext
 never reaches the database or its logs), and signs out every session. There is still no emailed
@@ -227,6 +268,7 @@ from Project Settings → Database → SSL Configuration and point `SUPABASE_DB_
   and returns a one-time signed upload token; the browser sends the bytes straight to Storage, which
   checks type and size again. The content row is written only afterwards, by another Server Action
   that checks the name's format and that the object exists.
+  The content policy lets the browser reach that one Storage endpoint, and only from admin pages (§6).
 - SVG is excluded on purpose, because it can carry script.
 - Alt text and captions live in the database (`project_media.alt_text` is required).
 
@@ -241,16 +283,20 @@ from Project Settings → Database → SSL Configuration and point `SUPABASE_DB_
 | `supabase/tests/database/05_optional_two_factor` | `pnpm db:test`, CI           | 22 checks: two-step sign-in on (code needed) and off (password session is admin), an unfinished setup, `admin_access()` and its grants                                                        |
 | `supabase/tests/database/06_scene_config`        | `pnpm db:test`, CI           | 15 checks: the 3D architecture column's shape and size limits, and who can read and write it                                                                                                  |
 | `supabase/tests/database/07_contact_form`        | `pnpm db:test`, CI           | 25 checks: only `service_role` can insert into the inbox; nobody can read the rate-limit events; per-sender and site-wide limits; retention and its hourly job                                |
-| `tests/e2e/admin-auth.spec.ts`                   | `pnpm test:e2e`, CI          | Redirects and headers, sign-up disabled, generic errors, non-admin refused, the code step required while two-step sign-in is on (UI and API), owner sign-in and sign-out                      |
+| `supabase/tests/database/08_catalog_guards`      | `pnpm db:test`, CI           | 10 checks read from the catalog: RLS on every table, nothing but `SELECT` for `anon`, every write policy requires the admin, pinned `search_path`, the three owner-rights functions, no views |
+| `tests/e2e/admin-auth.spec.ts`                   | `pnpm test:e2e`, CI          | Redirects and headers, sign-up disabled, generic errors, non-admin refused, the code step required while two-step sign-in is on (UI and API), owner sign-in, `HttpOnly` cookies, sign-out     |
 | `tests/e2e/admin-two-factor.spec.ts`             | `pnpm test:e2e`, CI          | Two-step sign-in turned off (with a code) and on again (QR key) in Settings, sign-in with and without it, and a password-only session refused when it tries to remove or add an authenticator |
 | `tests/e2e/admin-storage.spec.ts`                | `pnpm test:e2e`, CI          | The Storage service itself: public URL read, MIME allowlist (415), 8 MB limit (413), non-admin upload refused, a file in use kept                                                             |
 | `tests/e2e/admin-cms.spec.ts`                    | `pnpm test:e2e`, CI          | The CMS through the UI: draft, preview, publish, live edit, upload, unpublish, archive, delete; new entries reach the public pages; inbox triage; every admin page fits a 768 px tablet       |
 | `tests/e2e/contact.spec.ts`                      | `pnpm test:e2e`, CI          | The contact form and route: confirmed only once stored, refused requests, the rate limit, and the anonymous API refused on every inbox operation                                              |
-| `scripts/check-hosted.mts`                       | `pnpm check:hosted`, by hand | The live project, using only the publishable key                                                                                                                                              |
+| `tests/e2e/security.spec.ts`                     | `pnpm test:e2e`, CI          | The headers on nine kinds of response; a foreign script, request and frame all refused; no secret in the built files. Every other spec fails on a policy refusal                              |
+| `tests/unit/security.test.ts`                    | `pnpm test`, CI              | The policy and headers; the build scanner; every Server Action reaches `requireAdmin()`; the secret key is read in one server-only file; raw HTML is written in one component                 |
+| `scripts/check-bundle.mts`                       | `pnpm check:bundle`, by hand | After a build with the real keys: no served file contains a secret value, a secret-shaped string or a source map                                                                              |
+| `scripts/check-hosted.mts`                       | `pnpm check:hosted`, by hand | The live project, using only the publishable key: 16 checks, the GraphQL endpoint included                                                                                                    |
 
 The pgTAP suites run inside a transaction that is rolled back, so they are also safe to run against
 the hosted project once after a migration. On 2026-12-07 all 71 checks of the first three suites
-passed there. Locally all 162 pass.
+passed there. Locally all 172 pass.
 
 The end-to-end admin specs each use their own local admin account with its own authenticator
 (enrolled by `tests/e2e/global-setup.ts`), because finishing the code step in one session ends the

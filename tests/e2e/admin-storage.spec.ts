@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./support/test";
 import { signedInClient } from "./support/admin";
 import {
   E2E_DRAFT_SLUG,

@@ -104,7 +104,10 @@ function FormSection({ title, children }: { title: string; children: ReactNode }
 function SaveBar({ published }: { published: boolean }) {
   const { dirty } = useAdminForm();
   return (
-    <div className="border-border bg-bg/90 sticky bottom-0 z-10 -mx-5 flex flex-wrap items-center justify-end gap-4 border-t px-5 py-4 backdrop-blur md:-mx-8 md:px-8">
+    <div
+      data-save-bar
+      className="border-border bg-bg/90 sticky bottom-0 z-10 -mx-5 flex flex-wrap items-center justify-end gap-4 border-t px-5 py-4 backdrop-blur md:-mx-8 md:px-8"
+    >
       <p role="status" className="text-text-subtle text-sm">
         {dirty ? "Unsaved changes" : "All changes saved"}
       </p>

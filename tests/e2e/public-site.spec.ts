@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./support/test";
 import { E2E_DRAFT_SLUG, resolveLocalSupabase } from "./support/local-supabase";
 
 /**
@@ -79,6 +80,14 @@ test.describe("work directory", () => {
       "true",
     );
     await expect(cardTitles(page)).toHaveText(["EMMA", "KoyalAI"]);
+
+    // A match opens its case study, and Back returns to the filtered view.
+    await page.locator("main article").getByRole("link", { name: "KoyalAI", exact: true }).click();
+    await expect(page).toHaveURL(/\/projects\/koyalai$/);
+    await expect(page.getByRole("heading", { level: 1, name: "KoyalAI" })).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL(/capability=voice/);
+    await expect(cardTitles(page)).toHaveText(["EMMA", "KoyalAI"]);
   });
 
   test("shows an empty state that clears the filters", async ({ page }) => {
@@ -142,6 +151,28 @@ test.describe("case study", () => {
 
     const more = page.getByRole("navigation", { name: "More case studies" });
     await expect(more.getByRole("link")).toHaveText([/Agent Compute Fabric/, /KoyalAI/]);
+  });
+
+  test.describe("with JavaScript off", () => {
+    test.use({ javaScriptEnabled: false });
+
+    test("the whole case study is in the page, not behind a placeholder", async ({ page }) => {
+      await page.goto("/projects/emma");
+      await expect(page.getByRole("heading", { level: 1, name: "EMMA" })).toBeVisible();
+      const sections = page.locator("main section h2");
+      await expect(sections).toContainText([
+        "Overview",
+        "Problem and context",
+        "Architecture",
+        "Evaluation and evidence",
+        "Limitations",
+      ]);
+      await expect(sections.first()).toBeVisible();
+      await expect(page.locator("#limitations")).toBeVisible();
+      await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toBeVisible();
+      // Nothing is parked in the page for a script to move into place.
+      await expect(page.locator('main template, main [hidden][id^="S:"]')).toHaveCount(0);
+    });
   });
 
   test("draws the documented architecture, lists its stages, and says what comes next", async ({

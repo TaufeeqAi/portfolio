@@ -80,10 +80,10 @@ touched.
 | `pnpm typecheck`               | Generate route types, then `tsc --noEmit`                                                                                                                           |
 | `pnpm lint`                    | ESLint (Next core-web-vitals + TypeScript)                                                                                                                          |
 | `pnpm format` / `format:check` | Prettier (with Tailwind class sorting)                                                                                                                              |
-| `pnpm test`                    | Vitest unit/integration tests                                                                                                                                       |
+| `pnpm test`                    | Vitest unit and component tests                                                                                                                                     |
 | `pnpm test:e2e`                | Playwright (first run: `pnpm exec playwright install chromium`)                                                                                                     |
 | `pnpm check`                   | Typecheck, lint, unit tests and build                                                                                                                               |
-| `pnpm verify`                  | Everything, in order: the checks above, local database tests, browser tests, build, then the hosted-project probe. Needs Docker. Run before pushing to `main`       |
+| `pnpm verify`                  | Everything, in order: the checks above, local database tests, browser tests, build, the build scan, then the hosted-project probe. Needs Docker. Run before pushing |
 | `pnpm db:start` / `db:stop`    | Start or stop the local Supabase stack                                                                                                                              |
 | `pnpm db:reset`                | Rebuild the local database from migrations and the seed                                                                                                             |
 | `pnpm db:test`                 | pgTAP tests: RLS, content rules, storage (local stack)                                                                                                              |
@@ -95,6 +95,7 @@ touched.
 | `pnpm admin:password`          | Set a new password at a hidden prompt and sign out every session (`--local` also creates the account if it's missing)                                               |
 | `pnpm admin:reset-2fa`         | Remove an account's authenticator and sign out every session, after a lost phone (`--local` for the local stack)                                                    |
 | `pnpm check:hosted`            | Probe the hosted project with the publishable key only                                                                                                              |
+| `pnpm check:bundle`            | After `pnpm build`: search every file the site serves for secrets and source maps                                                                                   |
 | `pnpm check:links`             | Check every project's outbound links (drafts too) and gallery images: repositories public and yours, LinkedIn posts by your profile (`--local` for the local stack) |
 | `pnpm media:sync`              | Upload the media library in `content/media` to the project galleries; skips what is already there (`--dry-run` first, `--local` for the local stack)                |
 
@@ -167,6 +168,23 @@ secret key and the database URL are server-only. The secret key switches the con
 it on Vercel as well. Where each secret lives and who may use it is in the
 [security model](docs/security-model.md).
 
+## Quality checks
+
+What is tested, and what the last review found:
+
+| Report                                        | Covers                                                                             |
+| --------------------------------------------- | ---------------------------------------------------------------------------------- |
+| [Testing](docs/testing.md)                    | The four levels of tests, the twelve critical journeys, and what no test covers    |
+| [Security review](docs/security-review.md)    | Findings, accepted risks, and the evidence for each check                          |
+| [Accessibility report](docs/accessibility.md) | WCAG 2.2 AA: automated rules, keyboard journeys, defects fixed, checks still to do |
+| [Performance report](docs/performance.md)     | Budgets held by tests, Lighthouse results, and what still needs a real device      |
+| [SEO checklist](docs/seo.md)                  | Titles, canonical addresses, social cards, sitemap, robots and structured data     |
+
+Every response carries a Content Security Policy and the usual hardening headers
+([security model §6](docs/security-model.md#6-authentication-and-the-admin-area)). Each browser
+test fails if the browser reports a policy refusal, so a change that loads or contacts something
+new shows up there first.
+
 ## Structure
 
 ```text
@@ -174,12 +192,12 @@ app/(public)/      public routes (home, work, case studies, about, experience, r
 app/(immersive)/   the full-screen Systems Universe (/universe)
 app/admin/         sign-in, the two-step code prompt, and the CMS under (portal)/
 components/        layout, home, projects, content, ui, admin, universe, three (shared 3D helpers)
-lib/               site config, content (queries, mappers, slug gate), admin (validation, uploads, inbox), contact (form schema, route checks), universe (pipeline schema, layout, tiers), seo, supabase, utils
+lib/               site config, content (queries, mappers, slug gate), admin (validation, uploads, inbox), contact (form schema, route checks), universe (pipeline schema, layout, tiers), security (response headers), seo, supabase, utils
 supabase/          config, migrations (schema, RLS, storage), seed, pgTAP tests
 content/media/     the media library: screenshots with their alt text, captions and sources
 scripts/           database and admin scripts (run with Node's built-in TypeScript support)
-tests/             unit, integration, e2e
-docs/              plan, design spec, information architecture, security model, hero scene, universe, motion and contact form notes
+tests/             unit (with component tests), e2e
+docs/              plan, design spec, information architecture, security model and review, testing, accessibility, performance and SEO reports, hero scene, universe, motion and contact form notes
 ```
 
 ## Content rules

@@ -27,14 +27,13 @@
     "admin:reset-2fa": "node scripts/admin-reset-2fa.mts",
     "check:hosted": "node scripts/check-hosted.mts",
     "check:links": "node scripts/check-links.mts",
+    "check:bundle": "node scripts/check-bundle.mts",
     "media:sync": "node scripts/media-sync.mts",
     "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm build",
-    "verify": "pnpm format:check && pnpm typecheck && pnpm lint && pnpm test && pnpm db:start && pnpm db:test && pnpm db:lint && pnpm test:e2e && pnpm build && pnpm check:hosted"
+    "verify": "pnpm format:check && pnpm typecheck && pnpm lint && pnpm test && pnpm db:start && pnpm db:test && pnpm db:lint && pnpm test:e2e && pnpm build && pnpm check:bundle && pnpm check:hosted"
   },
   "dependencies": {
     "@gsap/react": "^2.1.2",
-    "@hookform/resolvers": "^7.0.12",
-    "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.2",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.0",
@@ -45,13 +44,13 @@
     "postprocessing": "^6.39.6",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "react-hook-form": "^7.92.0",
     "server-only": "^0.0.1",
     "tailwind-merge": "^3.7.3",
     "three": "^0.187.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "^1.65.2",
     "@tailwindcss/turbopack": "4.3.3",
     "@testing-library/jest-dom": "^8.0.0",

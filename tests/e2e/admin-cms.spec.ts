@@ -1,7 +1,10 @@
-import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
+import type { APIRequestContext, Page } from "@playwright/test";
+import { accessibilityViolations } from "./support/axe";
+import { cspViolations, expect, test } from "./support/test";
 import { createClient } from "@supabase/supabase-js";
 import type { Database, Json } from "../../lib/supabase/database.types";
 import { signInAsAdmin } from "./support/admin";
+import { tabStops, tabTo } from "./support/keyboard";
 import {
   E2E_CMS_ADMIN,
   E2E_DRAFT_SLUG,
@@ -14,7 +17,8 @@ import {
  * published and back with the public site following each step, new
  * education, skills and experience appear on the public pages, and a
  * visitor's message is read, searched, archived, restored and deleted in the
- * inbox. The last test checks every admin page at tablet width. One sign-in
+ * inbox. Then one task done by keyboard alone, and every admin page checked
+ * for focus rings, automated accessibility rules and tablet width. One sign-in
  * for the whole file (auth is rate limited per IP), so the tests run in order.
  * Everything created here is named "E2E …" or "e2e-…" and removed again.
  */
@@ -32,6 +36,7 @@ const PNG_1X1 = Buffer.from(
 );
 
 let page: Page;
+let refusedByPolicy: string[] = [];
 /** Settings and the résumé the tests may touch, restored exactly afterwards. */
 let originalSettings: { key: string; value_json: Json }[] = [];
 let originalResume: string | null | undefined;
@@ -106,17 +111,25 @@ test.beforeAll(async ({ browser }) => {
     .eq("id", 1)
     .maybeSingle();
   originalResume = profile ? profile.resume_path : undefined;
-  page = await browser.newPage();
+  // A context of its own: the accessibility scan opens a second page beside this one.
+  page = await (await browser.newContext()).newPage();
+  refusedByPolicy = cspViolations(page);
   await signInAsAdmin(page, E2E_CMS_ADMIN);
 });
 
+// The admin's own page lives outside each test's context, so it is watched here.
+test.afterEach(() => {
+  expect(refusedByPolicy, "the Content Security Policy refused something").toEqual([]);
+});
+
 test.afterAll(async () => {
-  await page?.close();
+  await page?.context().close();
   // Safety net for a failed run; the tests clean up through the UI themselves.
   const db = service();
   await db.from("projects").delete().like("slug", `e2e-cms-project-${RUN}%`);
   await db.from("projects").delete().like("slug", `e2e-universe-${RUN}%`);
   await db.from("education").delete().like("qualification", `E2E Qualification ${RUN}%`);
+  await db.from("education").delete().like("qualification", `E2E Keyboard ${RUN}%`);
   await db.from("skill_categories").delete().like("name", `E2E Group ${RUN}%`);
   await db.from("experience").delete().like("role_title", `E2E Role ${RUN}%`);
   const { data: files } = await db.storage.from("project-media").list("", {
@@ -413,6 +426,16 @@ test("links, page text and the résumé PDF reach the public pages", async ({ re
     await expectPublic(request, "/resume", (_status, html) =>
       expect(html).toContain(`resume-e2e-resume-${RUN}`),
     );
+    // The visitor's download: the link on the public page serves the PDF itself.
+    const visitor = await page.context().browser()!.newPage();
+    await visitor.goto("/resume");
+    const href = await visitor.getByRole("link", { name: /Download.*PDF/i }).getAttribute("href");
+    await visitor.close();
+    expect(href).toContain(`resume-e2e-resume-${RUN}`);
+    const pdf = await request.get(href!);
+    expect(pdf.status()).toBe(200);
+    expect(pdf.headers()["content-type"]).toBe("application/pdf");
+    expect((await pdf.body()).subarray(0, 5).toString()).toBe("%PDF-");
     await resume.getByRole("button", { name: "Remove PDF…" }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Remove PDF" }).click();
     await expect(toast("Résumé PDF removed.")).toBeVisible();
@@ -647,40 +670,125 @@ test("the inbox: a visitor's message is read, searched, archived, restored and d
   await expect(page.getByText("No messages match “Smith, (Jr)”")).toBeVisible();
 });
 
+/** Every admin page, with a draft project and a stored message to open. */
+let adminPageList: Promise<string[]> | undefined;
+function adminPages(): Promise<string[]> {
+  adminPageList ??= (async () => {
+    const { data: draft } = await service()
+      .from("projects")
+      .select("id")
+      .eq("slug", E2E_DRAFT_SLUG)
+      .single();
+    const { data: message } = await service()
+      .from("contact_messages")
+      .insert({
+        name: `E2E Tablet ${RUN}`,
+        email: `tablet-${RUN}@${E2E_MAIL_DOMAIN}`,
+        message: "A long line without spaces: " + "x".repeat(300),
+      })
+      .select("id")
+      .single();
+    return [
+      "/admin",
+      "/admin/projects",
+      "/admin/projects/new",
+      `/admin/projects/${draft!.id}`,
+      "/admin/profile",
+      "/admin/experience",
+      "/admin/experience/new",
+      "/admin/education",
+      "/admin/skills",
+      "/admin/social-links",
+      "/admin/settings",
+      "/admin/media",
+      "/admin/messages",
+      `/admin/messages/${message!.id}`,
+    ];
+  })();
+  return adminPageList;
+}
+
+test("by keyboard alone: an entry is added, edited and deleted", async ({ request }) => {
+  const qualification = `E2E Keyboard ${RUN}`;
+  const renamed = `${qualification} (edited)`;
+  await page.goto("/admin/education");
+
+  // Add: Tab to each field, type, and submit with Enter from the last one.
+  const add = page.getByRole("region", { name: "Add a qualification" });
+  await tabTo(page, add.getByRole("textbox", { name: "Qualification" }));
+  await page.keyboard.type(qualification);
+  await page.keyboard.press("Tab");
+  await expect(add.getByLabel("Institution")).toBeFocused();
+  await page.keyboard.type("E2E University");
+  await page.keyboard.press("Enter");
+  await expect(toast("Added. It's on the About page and the résumé.")).toBeVisible();
+  await expectPublic(request, "/about", (_status, html) => expect(html).toContain(qualification));
+
+  // Edit: the row's disclosure opens with Enter, and Enter in a field saves.
+  const row = page.getByRole("listitem").filter({ hasText: qualification });
+  await page.goto("/admin/education");
+  await tabTo(page, row.locator("summary"));
+  await page.keyboard.press("Enter");
+  const title = row.getByRole("textbox", { name: "Qualification" });
+  await tabTo(page, title);
+  await page.keyboard.press("End");
+  await page.keyboard.type(" (edited)");
+  await page.keyboard.press("Enter");
+  await expect(toast("Saved.")).toBeVisible();
+  await expectPublic(request, "/about", (_status, html) => expect(html).toContain(renamed));
+
+  // Delete: the dialog opens on Cancel, so a stray Enter deletes nothing.
+  await page.goto("/admin/education");
+  const edited = page.getByRole("listitem").filter({ hasText: renamed });
+  await tabTo(page, edited.getByRole("button", { name: "Delete…" }));
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await tabTo(page, dialog.getByRole("button", { name: "Delete entry" }), 4);
+  await page.keyboard.press("Enter");
+  await expect(toast(`“${renamed}” was deleted.`)).toBeVisible();
+  await expectPublic(request, "/about", (_status, html) =>
+    expect(html).not.toContain(qualification),
+  );
+});
+
+test("every admin page shows a focus ring on every tab stop", async () => {
+  for (const route of await adminPages()) {
+    await page.goto(route);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    const stops = await tabStops(page, 400);
+    expect(stops.length, route).toBeGreaterThan(5);
+    expect(
+      stops.filter((stop) => !stop.ring).map((stop) => stop.name),
+      `${route}: stops without a visible focus ring`,
+    ).toEqual([]);
+    expect(
+      stops.filter((stop) => stop.covered).map((stop) => stop.name),
+      `${route}: stops hidden behind something else`,
+    ).toEqual([]);
+  }
+});
+
+test("every admin page passes the automated accessibility checks", async () => {
+  const routes = await adminPages();
+  // The private preview of a draft's case study, too.
+  const preview = `${routes.find((route) => /\/projects\/[0-9a-f-]{36}$/.test(route))}/preview`;
+  // Every page is scanned before anything is reported, so one run lists them all.
+  const failures: Record<string, string[]> = {};
+  for (const route of [...routes, preview]) {
+    await page.goto(route);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    const violations = await accessibilityViolations(page);
+    if (violations.length > 0) failures[route] = violations;
+  }
+  expect(failures).toEqual({});
+});
+
 test("every admin page fits a tablet screen, with a menu in place of the sidebar", async () => {
   // A tablet held upright is the narrowest screen the admin is built for.
   const laptop = page.viewportSize();
   await page.setViewportSize({ width: 768, height: 1024 });
-  const { data: draft } = await service()
-    .from("projects")
-    .select("id")
-    .eq("slug", E2E_DRAFT_SLUG)
-    .single();
-  const { data: message } = await service()
-    .from("contact_messages")
-    .insert({
-      name: `E2E Tablet ${RUN}`,
-      email: `tablet-${RUN}@${E2E_MAIL_DOMAIN}`,
-      message: "A long line without spaces: " + "x".repeat(300),
-    })
-    .select("id")
-    .single();
-  const routes = [
-    "/admin",
-    "/admin/projects",
-    "/admin/projects/new",
-    `/admin/projects/${draft!.id}`,
-    "/admin/profile",
-    "/admin/experience",
-    "/admin/experience/new",
-    "/admin/education",
-    "/admin/skills",
-    "/admin/social-links",
-    "/admin/settings",
-    "/admin/media",
-    "/admin/messages",
-    `/admin/messages/${message!.id}`,
-  ];
+  const routes = await adminPages();
   for (const route of routes) {
     await page.goto(route);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();

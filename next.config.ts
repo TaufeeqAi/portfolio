@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { securityHeaders } from "./lib/security/headers";
 
 /**
  * Images uploaded through the CMS are served from Supabase Storage's public
@@ -32,6 +33,22 @@ function pointsAtLocalStack(): boolean {
 const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
+  poweredByHeader: false,
+  // Security headers on every response, the Content Security Policy among them
+  // (lib/security/headers.ts, docs/security-model.md). When two entries set the
+  // same header the later one wins, so admin pages get the policy that also
+  // lets the upload form reach Storage.
+  async headers() {
+    const policy = {
+      supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL,
+      siteUrl: process.env.NEXT_PUBLIC_SITE_URL,
+      development: process.env.NODE_ENV === "development",
+    };
+    return [
+      { source: "/:path*", headers: securityHeaders(policy) },
+      { source: "/admin/:path*", headers: securityHeaders({ ...policy, uploads: true }) },
+    ];
+  },
   images: {
     remotePatterns: storageImagePatterns(),
     formats: ["image/avif", "image/webp"],

@@ -20,7 +20,10 @@ export const metadata: Metadata = pageMetadata({
 export default async function PrivacyPage() {
   const { contactEmail } = await getProfile();
   const emailLink = contactEmail ? (
-    <a href={`mailto:${contactEmail}`} className="text-accent hover:text-focus wrap-anywhere">
+    <a
+      href={`mailto:${contactEmail}`}
+      className="text-accent hover:text-focus wrap-anywhere underline underline-offset-4"
+    >
       {contactEmail}
     </a>
   ) : null;
@@ -45,7 +48,10 @@ export default async function PrivacyPage() {
         <Section id="contact-form" title="The contact form">
           <p>
             The{" "}
-            <Link href="/contact" className="text-accent hover:text-focus">
+            <Link
+              href="/contact"
+              className="text-accent hover:text-focus underline underline-offset-4"
+            >
               contact form
             </Link>{" "}
             collects your name, your email address, the reason for getting in touch if you choose

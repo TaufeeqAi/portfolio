@@ -51,7 +51,10 @@ async function ProjectList() {
       {active.length === 0 ? (
         <div className="mt-8">
           <EmptyState title="No projects yet">
-            <Link href="/admin/projects/new" className="text-accent hover:text-focus">
+            <Link
+              href="/admin/projects/new"
+              className="text-accent hover:text-focus underline underline-offset-4"
+            >
               Create one
             </Link>{" "}
             to start a case study.

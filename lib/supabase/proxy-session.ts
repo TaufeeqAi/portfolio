@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { sessionCookieOptions } from "./cookie-options";
 import type { Database } from "./database.types";
 import { getSupabasePublicEnv } from "./env";
 
@@ -24,6 +25,7 @@ const TWO_FACTOR_PATH = "/admin/two-factor";
 export async function updateAdminSession(request: NextRequest): Promise<NextResponse> {
   const { url, publishableKey } = getSupabasePublicEnv();
   let response = NextResponse.next({ request });
+  const https = request.nextUrl.protocol === "https:";
 
   const supabase = createServerClient<Database>(url, publishableKey, {
     cookies: {
@@ -34,7 +36,7 @@ export async function updateAdminSession(request: NextRequest): Promise<NextResp
         for (const { name, value } of cookiesToSet) request.cookies.set(name, value);
         response = NextResponse.next({ request });
         for (const { name, value, options } of cookiesToSet) {
-          response.cookies.set(name, value, options);
+          response.cookies.set(name, value, sessionCookieOptions(options, https));
         }
         for (const [key, value] of Object.entries(headers)) response.headers.set(key, value);
       },

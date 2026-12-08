@@ -121,8 +121,7 @@ export function ProjectCard({
               rel="noreferrer"
               className="text-text-muted hover:text-text relative z-10 inline-flex min-h-11 items-center gap-1"
             >
-              GitHub
-              <span className="sr-only"> repository for {project.title}</span>
+              GitHub <span className="sr-only">repository for {project.title}</span>
               <ArrowUpRight aria-hidden="true" className="size-3.5" />
             </a>
           ) : null}

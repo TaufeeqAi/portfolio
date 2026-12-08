@@ -1,4 +1,5 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
+import { expect, test } from "./support/test";
 import { resolveLocalSupabase } from "./support/local-supabase";
 
 /**
@@ -40,12 +41,15 @@ test.describe("with motion", () => {
   }) => {
     await page.goto("/");
     await expect(heading(page)).toBeVisible();
-    // While the intro plays, the headline rises in; afterwards the CSS animation is gone for good.
+    // While the intro plays, the headline rises in without fading (it is the page's
+    // largest text); afterwards the CSS animation is gone for good.
     const first = await page.evaluate(() => ({
       intro: document.querySelector("[data-intro]")?.getAttribute("data-intro"),
       name: getComputedStyle(document.querySelector("h1")!).animationName,
+      opacity: getComputedStyle(document.querySelector("h1")!).opacity,
     }));
-    if (first.intro === "play") expect(first.name).toBe("intro-rise");
+    if (first.intro === "play") expect(first.name).toBe("intro-lift");
+    expect(first.opacity).toBe("1");
     await expect(introScope(page)).toHaveAttribute("data-intro", "done");
     expect(await animationName(heading(page))).toBe("none");
     expect(await opacity(heading(page))).toBe("1");

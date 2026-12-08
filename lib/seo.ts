@@ -86,3 +86,45 @@ export function personJsonLd({ name, description, sameAs, alumniOf }: PersonInpu
     alumniOf: alumniOf.map((school) => ({ "@type": "CollegeOrUniversity", name: school })),
   };
 }
+
+type CaseStudyInput = {
+  slug: string;
+  title: string;
+  description: string;
+  keywords: string[];
+};
+
+/**
+ * schema.org data for a case study: the page as a piece of writing by the site's
+ * owner, and where it sits in the site. It restates what the page shows and
+ * nothing more: no ratings, dates or organisations.
+ */
+export function caseStudyJsonLd({ slug, title, description, keywords }: CaseStudyInput) {
+  const url = new URL(`/projects/${slug}`, site.url).toString();
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "CreativeWork",
+        "@id": url,
+        url,
+        name: title,
+        description,
+        ...(keywords.length > 0 ? { keywords: keywords.join(", ") } : {}),
+        author: { "@type": "Person", name: site.name, url: site.url },
+      },
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          {
+            "@type": "ListItem",
+            position: 1,
+            name: "Work",
+            item: new URL("/projects", site.url).toString(),
+          },
+          { "@type": "ListItem", position: 2, name: title, item: url },
+        ],
+      },
+    ],
+  };
+}

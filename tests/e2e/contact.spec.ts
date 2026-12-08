@@ -1,4 +1,5 @@
-import { expect, test, type APIResponse, type Page } from "@playwright/test";
+import type { APIResponse, Page } from "@playwright/test";
+import { expect, test } from "./support/test";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "../../lib/supabase/database.types";
 import { E2E_MAIL_DOMAIN, resolveLocalSupabase } from "./support/local-supabase";
