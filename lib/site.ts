@@ -1,3 +1,5 @@
+import { resolveSiteUrl } from "./site-url";
+
 /**
  * Static site identity: used for metadata, the wordmark and fallbacks. Editable
  * content (bio, links, projects, hero copy) lives in Supabase and is read through
@@ -8,7 +10,8 @@ export const site = {
   role: "AI Engineer · Agentic AI · Full-Stack AI Developer",
   description:
     "I build complete AI systems — voice pipelines, retrieval, multi-agent orchestration, and the infrastructure around them.",
-  url: process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
+  /** The origin this build is served from (lib/site-url.ts). */
+  url: resolveSiteUrl(),
   /** Primary navigation (decision D1). Résumé is a separate header action. */
   nav: [
     { href: "/projects", label: "Work" },

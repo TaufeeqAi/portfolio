@@ -6,7 +6,7 @@
 type PolicyInput = {
   /** NEXT_PUBLIC_SUPABASE_URL: uploaded images are served from its storage endpoint. */
   supabaseUrl?: string;
-  /** NEXT_PUBLIC_SITE_URL: an https site also upgrades any stray http request. */
+  /** The site's own address (lib/site-url.ts): an https site also upgrades any stray http request. */
   siteUrl?: string;
   /** `next dev` only: React's development build needs eval for its error overlays. */
   development?: boolean;

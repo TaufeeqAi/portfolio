@@ -1,0 +1,53 @@
+name: live-check
+
+# Checks the deployed site from the outside every day, and on request:
+# `pnpm check:live` (HTTPS, headers, metadata, sitemap, the contact route's
+# refusals, no secret in public JavaScript) and `pnpm check:hosted` (what an
+# anonymous visitor can and cannot do in the hosted database).
+#
+# It stays off until the repository variable LIVE_SITE_URL is set
+# (Settings → Secrets and variables → Actions → Variables). The database probe
+# also needs NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
+# there: both are public values, the same ones every visitor's browser gets.
+# See docs/deployment.md.
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+    inputs:
+      url:
+        description: Address to check, when not the one in LIVE_SITE_URL
+        required: false
+        type: string
+      preview:
+        description: The address is a preview deployment
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  live:
+    if: ${{ vars.LIVE_SITE_URL != '' || inputs.url != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: The deployed site
+        run: pnpm check:live ${{ inputs.preview && '--preview' || '' }}
+        env:
+          LIVE_SITE_URL: ${{ inputs.url || vars.LIVE_SITE_URL }}
+      - name: The hosted database, as an anonymous visitor
+        if: ${{ !inputs.preview && vars.NEXT_PUBLIC_SUPABASE_URL != '' }}
+        run: pnpm check:hosted
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}

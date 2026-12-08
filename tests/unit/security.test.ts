@@ -235,14 +235,19 @@ describe("secrets and raw HTML in the app's source", () => {
     expect(APP_SOURCES.filter((file) => read(file).includes("SUPABASE_DB_URL"))).toEqual([]);
   });
 
-  it("gives the browser no variables beyond the three public ones", () => {
+  it("gives the browser the three public values and the deployment's own address, nothing else", () => {
     const names = new Set(
       APP_SOURCES.flatMap((file) => read(file).match(/NEXT_PUBLIC_[A-Z0-9_]+/g) ?? []),
     );
+    // The NEXT_PUBLIC_VERCEL_ values are host names and the environment's name, set by Vercel.
     expect([...names].sort()).toEqual([
       "NEXT_PUBLIC_SITE_URL",
       "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
       "NEXT_PUBLIC_SUPABASE_URL",
+      "NEXT_PUBLIC_VERCEL_BRANCH_URL",
+      "NEXT_PUBLIC_VERCEL_ENV",
+      "NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL",
+      "NEXT_PUBLIC_VERCEL_URL",
     ]);
   });
 

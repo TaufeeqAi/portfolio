@@ -47,7 +47,7 @@ export function InboxHeader({ formEnabled }: { formEnabled: boolean }) {
         <p className="border-secondary/40 text-text-muted mt-6 rounded-[var(--radius-card)] border p-4 text-sm">
           The contact form is switched off on this server, so visitors see your email and links
           instead. To switch it on, set <code className="font-mono">SUPABASE_SECRET_KEY</code> in
-          the server&apos;s environment and redeploy.
+          the server&apos;s environment and redeploy. Preview deployments never have the form.
         </p>
       )}
     </>

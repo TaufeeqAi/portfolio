@@ -71,7 +71,7 @@ export async function handleContactPost(
 
   const config = deps.config();
   if (!config) {
-    deps.log("unavailable: SUPABASE_SECRET_KEY is not set");
+    deps.log("unavailable: the contact form is off (no SUPABASE_SECRET_KEY, or a preview)");
     return reply(503, { ok: false, error: "unavailable" });
   }
 

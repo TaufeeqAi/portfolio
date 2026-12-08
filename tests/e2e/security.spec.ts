@@ -1,4 +1,6 @@
+import { execFile } from "node:child_process";
 import path from "node:path";
+import { promisify } from "node:util";
 import { expect, test } from "./support/test";
 import { resolveLocalSupabase } from "./support/local-supabase";
 import { scanBuild } from "../../scripts/lib/bundle-scan.mts";
@@ -84,4 +86,17 @@ test("the build sends no secret to the browser", () => {
   const { files, findings } = scanBuild(path.join(__dirname, "..", ".."), [local!.secretKey]);
   expect(files).toBeGreaterThan(50);
   expect(findings).toEqual([]);
+});
+
+// The script that checks a deployed address (docs/deployment.md) is run here
+// against this build, so it keeps agreeing with what the site sends.
+test("the live-site check passes against this build", async ({ baseURL }) => {
+  test.setTimeout(120_000);
+  const script = path.join(__dirname, "..", "..", "scripts", "check-live.mts");
+  const run = await promisify(execFile)(process.execPath, [script, baseURL!]).catch(
+    (error: { stdout?: string; stderr?: string; message?: string }) => error,
+  );
+  const output = `${run.stdout ?? ""}${run.stderr ?? ""}` || String(Reflect.get(run, "message"));
+  expect(output).not.toMatch(/^FAIL/m);
+  expect(output).toMatch(/\d+ passed, 0 failed/);
 });

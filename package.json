@@ -28,6 +28,7 @@
     "check:hosted": "node scripts/check-hosted.mts",
     "check:links": "node scripts/check-links.mts",
     "check:bundle": "node scripts/check-bundle.mts",
+    "check:live": "node scripts/check-live.mts",
     "media:sync": "node scripts/media-sync.mts",
     "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm build",
     "verify": "pnpm format:check && pnpm typecheck && pnpm lint && pnpm test && pnpm db:start && pnpm db:test && pnpm db:lint && pnpm test:e2e && pnpm build && pnpm check:bundle && pnpm check:hosted"
@@ -73,5 +74,8 @@
     "typescript": "^5",
     "vitest": "^5.1.2"
   },
-  "packageManager": "pnpm@11.6.0"
+  "packageManager": "pnpm@11.6.0",
+  "engines": {
+    "node": "24.x"
+  }
 }

@@ -10,12 +10,18 @@
 import { createClient } from "@supabase/supabase-js";
 import { loadEnvLocal } from "./lib/db.mts";
 
-loadEnvLocal();
+// The two public values come from .env.local, or from the environment where
+// there is no such file (the scheduled check in .github/workflows/live-check.yml).
+try {
+  loadEnvLocal();
+} catch {
+  // No .env.local: the environment has to provide them.
+}
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 if (!url || !key) {
   console.error(
-    "NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY missing in .env.local",
+    "NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY missing (.env.local or the environment)",
   );
   process.exit(1);
 }

@@ -1,5 +1,6 @@
 import "server-only";
 import { createClient } from "@supabase/supabase-js";
+import { isPreviewDeployment } from "@/lib/site-url";
 import type { Database } from "@/lib/supabase/database.types";
 import type { ContactMessage } from "./schema";
 
@@ -9,8 +10,13 @@ export type ContactFormConfig = { url: string; secretKey: string };
  * The contact form works only when the server has the secret key
  * (SUPABASE_SECRET_KEY, docs/security-model.md §7). Without it the contact
  * page shows the other ways to get in touch, and the route answers 503.
+ *
+ * A preview deployment never has the form, even when the key is there: a build
+ * of an unfinished branch must not write to the live inbox or spend the live
+ * rate limits (docs/deployment.md).
  */
 export function contactFormConfig(): ContactFormConfig | null {
+  if (isPreviewDeployment()) return null;
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
   const secretKey = process.env.SUPABASE_SECRET_KEY?.trim();
   if (!url || !secretKey || secretKey.length < 20 || secretKey.startsWith("sb_publishable_")) {
