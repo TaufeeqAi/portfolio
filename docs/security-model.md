@@ -228,6 +228,13 @@ become a way to lock the owner out.
 | `SUPABASE_DB_URL`                      | **Secret**; database owner          | `.env.local` only. Never on Vercel | `pnpm db:push`, `db:dump`, `admin:grant`, `admin:password`, `admin:reset-2fa`, `check:links` |
 | `SUPABASE_DB_CA_CERT`                  | Not secret (a file path)            | `.env.local`                       | Scripts, to verify the database's TLS certificate                                            |
 
+On Vercel the secret key is set for the Production environment only. Preview deployments get the
+two public values and nothing else, and the app switches the contact form off on a preview even if
+the key is there ([deployment runbook](deployment.md#1-how-the-pieces-fit)). The app also reads four
+values Vercel provides (`NEXT_PUBLIC_VERCEL_ENV`, `_URL`, `_BRANCH_URL` and
+`_PROJECT_PRODUCTION_URL`): the environment's name and host names, used to work out the site's own
+address. None is secret.
+
 Local-stack keys printed by `supabase start` are fixed demo values that only work against
 `127.0.0.1`. The end-to-end test passwords in `tests/e2e/support/local-supabase.ts` exist only in
 the local stack.
@@ -293,6 +300,7 @@ from Project Settings → Database → SSL Configuration and point `SUPABASE_DB_
 | `tests/unit/security.test.ts`                    | `pnpm test`, CI              | The policy and headers; the build scanner; every Server Action reaches `requireAdmin()`; the secret key is read in one server-only file; raw HTML is written in one component                 |
 | `scripts/check-bundle.mts`                       | `pnpm check:bundle`, by hand | After a build with the real keys: no served file contains a secret value, a secret-shaped string or a source map                                                                              |
 | `scripts/check-hosted.mts`                       | `pnpm check:hosted`, by hand | The live project, using only the publishable key: 16 checks, the GraphQL endpoint included                                                                                                    |
+| `scripts/check-live.mts`                         | `pnpm check:live`, daily     | The deployed site from outside: HTTPS, these headers and the policy, the admin gate, the contact route's refusals, no secret or source map in the pages and scripts                           |
 
 The pgTAP suites run inside a transaction that is rolled back, so they are also safe to run against
 the hosted project once after a migration. On 2026-12-07 all 71 checks of the first three suites
@@ -322,17 +330,18 @@ Then run `pnpm db:reset && pnpm db:test && pnpm db:lint && pnpm db:types` locall
 
 ## 11. Backup and restore
 
-**Backup:** `pnpm db:dump` (needs Docker). It writes `backups/<timestamp>/schema.sql` and `data.sql`.
-`backups/` is gitignored because `data.sql` contains contact messages. Keep copies somewhere private.
+**Backup:** `pnpm db:dump` (needs Docker). It writes `backups/<timestamp>/schema.sql`, `data.sql`
+and `storage/`, a copy of every uploaded file under its stored name. `backups/` is gitignored
+because `data.sql` contains contact messages. Keep copies somewhere private. Supabase keeps no
+backups on the Free plan, so these are the only ones.
 
 The dump excludes:
 
 - `admin_users`. Re-grant admin after a restore.
 - Auth accounts. Recreate the owner account.
-- **Storage files.** Keep the original images and the résumé PDF in a private folder outside
-  Supabase. They are the only copy that a database dump can't replace.
 
-Run a backup before every migration push, and at least monthly.
+Run a backup before every migration push, and at least monthly. Every other failure, from a bad
+deployment to a lost laptop, is covered in the [recovery notes](recovery.md).
 
 **Restore into a new or emptied project:**
 
@@ -342,7 +351,8 @@ Run a backup before every migration push, and at least monthly.
    `psql "<session-pooler URI>" -v ON_ERROR_STOP=1 -f backups/<timestamp>/data.sql`. Without `psql`,
    paste the file into Dashboard → SQL Editor.
 4. Recreate the owner account, then run `pnpm admin:grant <email>`.
-5. Re-upload storage files, then run `pnpm check:hosted`.
+5. Upload the files in `backups/<timestamp>/storage/` to their buckets, keeping each name, then run
+   `pnpm check:hosted`.
 
 This procedure was rehearsed on 2026-12-07: a hosted export was loaded into a freshly migrated local
 database, and row counts and content checksums matched exactly.
@@ -350,10 +360,11 @@ database, and row counts and content checksums matched exactly.
 ## 12. Operational notes
 
 **Free-plan pausing.** Supabase pauses Free-plan projects after a period of inactivity, currently
-about a week. A paused project serves no data until it is restored from the dashboard. The deployment runbook
-will decide how the deployed site handles this. While paused, the contact form answers that the inbox
-can't be reached (it never claims delivery), and the hourly retention job doesn't run until the
-project wakes.
+about a week. A paused project serves no data until it is restored from the dashboard. While
+paused, the contact form answers that the inbox can't be reached (it never claims delivery), and the
+hourly retention job doesn't run until the project wakes. A daily scheduled check reports a pause
+the same day; what visitors see meanwhile, and how to restore, is in the
+[deployment runbook](deployment.md#9-free-tier-limits).
 
 **Brute force.** Sign-in relies on Supabase Auth's rate limits, a long password and the generic error
 message. Server Actions call Supabase from the server, so the limits count the server's requests, not

@@ -7,16 +7,21 @@ The site is checked at four levels. Each level tests what the one below it can't
 
 | Level      | Tool                             | Where                      | Run with            | Size                       |
 | ---------- | -------------------------------- | -------------------------- | ------------------- | -------------------------- |
-| Unit       | Vitest                           | `tests/unit/`              | `pnpm test`         | 200 tests in 17 files      |
+| Unit       | Vitest                           | `tests/unit/`              | `pnpm test`         | 218 tests in 18 files      |
 | Component  | Vitest, Testing Library, jsdom   | `tests/unit/*.test.tsx`    | `pnpm test`         | part of the unit suite     |
 | Database   | pgTAP, on the local stack        | `supabase/tests/database/` | `pnpm db:test`      | 172 checks in 8 files      |
-| Browser    | Playwright, Chromium, real build | `tests/e2e/`               | `pnpm test:e2e`     | 289 tests in 14 files      |
+| Browser    | Playwright, Chromium, real build | `tests/e2e/`               | `pnpm test:e2e`     | 291 tests in 14 files      |
 | Hosted     | A script with the public key     | `scripts/check-hosted.mts` | `pnpm check:hosted` | 16 checks, read-only       |
 | Build scan | A script over the build output   | `scripts/check-bundle.mts` | `pnpm check:bundle` | every file the site serves |
+| Live site  | A script against a deployed URL  | `scripts/check-live.mts`   | `pnpm check:live`   | about 45 checks, read-only |
 
 CI runs the first four on every push ([`.github/workflows/ci.yml`](../.github/workflows/ci.yml)),
 and `pnpm audit` for known vulnerabilities in dependencies. The hosted probe and the build scan
-against real keys are run by hand, because CI holds no secrets.
+against real keys are run by hand, because CI holds no secrets. The live-site check runs against
+the deployed address after each release and once a day
+([`live-check.yml`](../.github/workflows/live-check.yml)), together with the hosted probe, which
+needs only public values. What it covers, and the checks that still need a person, are in the
+[deployment runbook](deployment.md#8-production-smoke-test).
 
 ## What each level covers
 

@@ -33,7 +33,7 @@ checks first, and every answer but `201` means nothing was stored:
 | 3    | Body is at most 64 KB, declared or streamed; it parses                   | `413 too_large` / `400` |
 | 4    | The hidden spam-trap field (`website`) is empty                          | `400 rejected`          |
 | 5    | Fields pass `contactMessageSchema` (`lib/contact/schema.ts`)             | `422 invalid` + fields  |
-| 6    | `SUPABASE_SECRET_KEY` is set                                             | `503 unavailable`       |
+| 6    | `SUPABASE_SECRET_KEY` is set, and this is not a preview deployment       | `503 unavailable`       |
 | 7    | `public.submit_contact_message()`: rate limits, then the insert (§3, §4) | `429` or `503`          |
 
 The same Zod schema runs in the form, so a visitor sees the route's messages before sending. The
@@ -130,8 +130,9 @@ in the local inbox. The end-to-end tests do the same.
 1. `pnpm db:push --dry-run`, then `pnpm db:push`. The migration enables pg_cron and schedules the
    purge.
 2. Copy the secret key (`sb_secret_…`) from Project Settings → API Keys into Vercel as
-   `SUPABASE_SECRET_KEY` (Production and Preview), then redeploy. The contact page is prerendered,
-   so the form appears with the next build.
+   `SUPABASE_SECRET_KEY` (Production only), then redeploy. The contact page is prerendered, so the
+   form appears with the next build. Preview deployments never have the form, so a build of an
+   unfinished branch can't write to the live inbox ([deployment runbook](deployment.md)).
 3. To try it with `pnpm dev` against the hosted project, add the same key to `.env.local`.
 4. Send a message from `/contact` and find it in Admin → Messages.
 

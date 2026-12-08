@@ -90,12 +90,13 @@ touched.
 | `pnpm db:lint`                 | Schema linter for `public` and `private`                                                                                                                            |
 | `pnpm db:types`                | Regenerate `lib/supabase/database.types.ts` from the local schema                                                                                                   |
 | `pnpm db:push`                 | Apply pending migrations to the hosted project (`--dry-run` first)                                                                                                  |
-| `pnpm db:dump`                 | Back up the hosted database to `backups/` (gitignored)                                                                                                              |
+| `pnpm db:dump`                 | Back up the hosted database and every uploaded file to `backups/` (gitignored)                                                                                      |
 | `pnpm admin:grant`             | List, grant or revoke admin access (`--local` for the local stack)                                                                                                  |
 | `pnpm admin:password`          | Set a new password at a hidden prompt and sign out every session (`--local` also creates the account if it's missing)                                               |
 | `pnpm admin:reset-2fa`         | Remove an account's authenticator and sign out every session, after a lost phone (`--local` for the local stack)                                                    |
 | `pnpm check:hosted`            | Probe the hosted project with the publishable key only                                                                                                              |
 | `pnpm check:bundle`            | After `pnpm build`: search every file the site serves for secrets and source maps                                                                                   |
+| `pnpm check:live`              | Check a deployed address from outside: HTTPS, headers, metadata, sitemap, the contact route's refusals, no secret in public JavaScript (`--preview` for a preview)  |
 | `pnpm check:links`             | Check every project's outbound links (drafts too) and gallery images: repositories public and yours, LinkedIn posts by your profile (`--local` for the local stack) |
 | `pnpm media:sync`              | Upload the media library in `content/media` to the project galleries; skips what is already there (`--dry-run` first, `--local` for the local stack)                |
 
@@ -165,7 +166,7 @@ time. So:
 
 See [`.env.example`](.env.example). Only `NEXT_PUBLIC_*` values may reach the browser. The Supabase
 secret key and the database URL are server-only. The secret key switches the contact form on, so set
-it on Vercel as well. Where each secret lives and who may use it is in the
+it on Vercel as well, for Production only ([which variable goes where](docs/deployment.md#3-vercel-project-once)). Where each secret lives and who may use it is in the
 [security model](docs/security-model.md).
 
 ## Quality checks
@@ -197,7 +198,7 @@ supabase/          config, migrations (schema, RLS, storage), seed, pgTAP tests
 content/media/     the media library: screenshots with their alt text, captions and sources
 scripts/           database and admin scripts (run with Node's built-in TypeScript support)
 tests/             unit (with component tests), e2e
-docs/              plan, design spec, information architecture, security model and review, testing, accessibility, performance and SEO reports, hero scene, universe, motion and contact form notes
+docs/              plan, design spec, information architecture, security model and review, deployment runbook, recovery notes, release notes, testing, accessibility, performance and SEO reports, hero scene, universe, motion and contact form notes
 ```
 
 ## Content rules
@@ -209,4 +210,13 @@ from its stated limitations: they are plans, not claims.
 
 ## Deployment
 
-Vercel (Hobby) + Supabase (Free). A deployment runbook will be added before launch.
+Vercel (Hobby) serves the app and one Supabase (Free) project holds the content. Pushes to `main`
+go to production; other branches get preview deployments that search engines are told to skip and
+that never accept contact messages.
+
+- [Deployment runbook](docs/deployment.md): first-time setup on Vercel, Supabase and GitHub,
+  environment variables per environment, the domain, releasing and rolling back, the production
+  smoke test, and the free-tier limits.
+- [Recovery notes](docs/recovery.md): what `pnpm db:dump` saves, and what to do when a deployment,
+  the database, a key or the laptop is lost.
+- [Release notes](docs/releases/).

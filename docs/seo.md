@@ -14,7 +14,7 @@ crawler or a link preview gets first. They are in `tests/e2e/seo.spec.ts` and ru
 | A unique title on every page           | The 11 indexable pages (home, Work, About, Résumé, Contact, Privacy and the five case studies) each have their own title, in the form "Page · Taufeeq Ahmad"                                                                            | `seo.spec.ts`                                |
 | A unique description on every page     | Each has its own description. A case study's is its tagline; the site's default comes from Settings and can be edited without a deploy                                                                                                  | `seo.spec.ts`                                |
 | One `h1`, and a page language          | One `h1` per page; `<html lang="en">`                                                                                                                                                                                                   | `seo.spec.ts`                                |
-| Canonical address                      | Every indexable page names its own address as canonical, built from `NEXT_PUBLIC_SITE_URL`; a filtered directory view (`/projects?q=…`) points at `/projects`                                                                           | `seo.spec.ts`                                |
+| Canonical address                      | Every indexable page names its own address as canonical, built from the site's own address ([`lib/site-url.ts`](../lib/site-url.ts)); a filtered directory view (`/projects?q=…`) points at `/projects`                                 | `seo.spec.ts`                                |
 | Open Graph and Twitter tags            | `og:title`, `og:description`, `og:url`, `og:image` and `twitter:card = summary_large_image` on every indexable page                                                                                                                     | `seo.spec.ts`                                |
 | Social cards                           | A 1200 × 630 PNG for the site, and one for each published case study with its title, category and tagline. Each loads and has the stated size                                                                                           | `seo.spec.ts`                                |
 | Sitemap                                | `/sitemap.xml` lists the 11 indexable pages (and the Systems Universe once it is switched on) and nothing else: no drafts, no admin, no utility pages. Every address in it answers 200 and names itself as canonical                    | `seo.spec.ts`, `public-site.spec.ts`         |
@@ -39,8 +39,11 @@ crawler or a link preview gets first. They are in `tests/e2e/seo.spec.ts` and ru
 
 ## To confirm on the live address
 
-1. **`NEXT_PUBLIC_SITE_URL` is the production address.** Canonical links, the sitemap and the
-   social-card addresses are built from it. With the wrong value they point at the wrong site.
+1. **The site's address is the production address.** Canonical links, the sitemap and the
+   social-card addresses are built from `NEXT_PUBLIC_SITE_URL`, or from the production domain Vercel
+   reports when that is unset. `pnpm check:live https://<address>` compares every one of them with
+   the address it was given. A preview deployment uses its own address and sends
+   `X-Robots-Tag: noindex` on every response.
 2. **A real link preview.** Paste the home page and one case study into LinkedIn's Post Inspector
    (and one chat app) and look at the card. The image and tags are tested; how each service crops
    and caches them is not.
