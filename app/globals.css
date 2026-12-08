@@ -85,6 +85,36 @@
   }
 }
 
+/*
+ * Hero constellation (components/home/systems-constellation.tsx). Its labels and haze share
+ * the frame that the poster's viewBox and the 3D camera use (lib/projects/constellation.ts):
+ * a rectangle of aspect --frame-aspect fitted inside the box like SVG's "meet", so the three
+ * stay aligned at every size.
+ */
+@layer components {
+  .constellation-box {
+    container-type: size;
+  }
+
+  .constellation-frame {
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    width: min(100cqw, 100cqh * var(--frame-aspect));
+    height: min(100cqh, 100cqw / var(--frame-aspect));
+  }
+
+  /* A faint radial light behind the core (spec §3 background treatment). */
+  .constellation-haze {
+    background: radial-gradient(
+      circle at 50% 47%,
+      rgb(98 214 197 / 0.15),
+      rgb(141 169 255 / 0.05) 28%,
+      transparent 48%
+    );
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

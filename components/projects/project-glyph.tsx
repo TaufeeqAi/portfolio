@@ -1,5 +1,7 @@
-import type { CapabilityGroup } from "@/lib/content/types";
+import type { GlyphKind } from "@/lib/projects/glyph";
 import { cn } from "@/lib/utils/cn";
+
+export { glyphFor, type GlyphKind } from "@/lib/projects/glyph";
 
 /**
  * Abstract project visuals (design spec §6 node descriptions), drawn in a
@@ -7,27 +9,6 @@ import { cn } from "@/lib/utils/cn";
  * uploads them, and are reused as the nodes of the constellation poster.
  * Purely decorative: always aria-hidden.
  */
-
-export type GlyphKind = "lattice" | "rings" | "waves" | "hub" | "stack" | "node";
-
-const GLYPH_BY_SLUG: Record<string, GlyphKind> = {
-  "agent-compute-fabric": "lattice",
-  emma: "rings",
-  koyalai: "waves",
-  iris: "hub",
-  "pdf-rag": "stack",
-};
-
-const GLYPH_BY_CAPABILITY: Record<CapabilityGroup, GlyphKind> = {
-  agents: "hub",
-  voice: "rings",
-  retrieval: "stack",
-  backend: "lattice",
-};
-
-export function glyphFor(slug: string, capabilities: CapabilityGroup[]): GlyphKind {
-  return GLYPH_BY_SLUG[slug] ?? (capabilities[0] ? GLYPH_BY_CAPABILITY[capabilities[0]] : "node");
-}
 
 const line = "fill-none stroke-text-subtle";
 const accent = "fill-none stroke-accent";

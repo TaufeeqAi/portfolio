@@ -14,7 +14,7 @@ function cardTitles(page: Page) {
 }
 
 test.describe("home", () => {
-  test("states the role, links to the résumé, and lists the five flagships without 3D", async ({
+  test("states the role, links to the résumé, and lists the five flagships in HTML", async ({
     page,
   }) => {
     await page.goto("/");
@@ -27,7 +27,9 @@ test.describe("home", () => {
     );
     await expect(page.locator("#work").getByRole("article")).toHaveCount(5);
     await expect(page.locator("#work article h3")).toHaveText(FLAGSHIPS);
-    // All key information is HTML: there is no canvas in Phase 5.
+    // All key information is HTML. Headless Chromium draws WebGL in software, which the
+    // hero treats as no GPU, so it keeps the static constellation (hero-scene.spec.ts).
+    await expect(page.locator("[data-scene]")).toHaveAttribute("data-tier", "static");
     await expect(page.locator("canvas")).toHaveCount(0);
 
     const person = JSON.parse(

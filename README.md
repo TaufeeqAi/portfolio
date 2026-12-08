@@ -91,6 +91,15 @@ authenticator, and a non-admin) and a draft project. Content the CMS tests creat
 and removed again, and the Experience switch is put back as it was. Without the stack, every test
 that needs it is skipped. This overwrites `.next`, so run `pnpm build` again before `pnpm start`.
 
+## The 3D hero
+
+The home page's "Systems Constellation" is a progressive enhancement. Every visitor first gets a
+static SVG version with plain HTML links; after the page is idle, devices with hardware WebGL and
+enough room load the React Three Fiber scene, which fades in over it. Phones of 380 px or less,
+Save-Data, low-memory devices and software renderers keep the static version, and so do the
+end-to-end tests unless a test asks for the scene. How it loads, its tiers, its rendering budget and
+its tests are in [the hero scene notes](docs/hero-scene.md).
+
 ## Content and builds
 
 Public pages read Supabase through cached server functions in `lib/content/queries.ts`
@@ -121,7 +130,7 @@ lib/               site config, content (queries, mappers, slug gate), admin (va
 supabase/          config, migrations (schema, RLS, storage), seed, pgTAP tests
 scripts/           database and admin scripts (run with Node's built-in TypeScript support)
 tests/             unit, integration, e2e
-docs/              plan, design spec, information architecture, security model
+docs/              plan, design spec, information architecture, security model, hero scene notes
 ```
 
 ## Content rules

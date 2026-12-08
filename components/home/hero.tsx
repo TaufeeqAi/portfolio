@@ -1,13 +1,16 @@
 import type { HeroSettings } from "@/lib/content/settings";
 import type { ProjectSummary } from "@/lib/content/types";
+import { constellationNodes } from "@/lib/projects/constellation";
 import { ButtonLink } from "@/components/ui/button-link";
 import { Container } from "@/components/ui/container";
 import { Eyebrow } from "@/components/ui/section-heading";
 import { ConstellationPoster } from "./constellation-poster";
+import { SystemsConstellation } from "./systems-constellation";
 
 /**
- * Hero (spec §5.2). Copy comes from site_settings.hero. On small screens the
- * headline and both actions come before the poster (spec §9).
+ * Hero (spec §5.2). Copy comes from site_settings.hero and is plain server-rendered
+ * HTML, so it never waits for the 3D scene. On small screens the headline and both
+ * actions come before the constellation (spec §9).
  */
 export function Hero({
   hero,
@@ -18,6 +21,7 @@ export function Hero({
   projects: ProjectSummary[];
   hasResume: boolean;
 }) {
+  const nodes = constellationNodes(projects);
   return (
     <section aria-labelledby="hero-heading" className="relative overflow-hidden">
       <Container className="grid items-center gap-12 pt-14 pb-12 md:pt-24 md:pb-20 lg:grid-cols-12 lg:gap-10 lg:pb-28">
@@ -48,7 +52,7 @@ export function Hero({
           ) : null}
         </div>
         <div className="lg:col-span-6">
-          <ConstellationPoster projects={projects} />
+          <SystemsConstellation nodes={nodes} poster={<ConstellationPoster nodes={nodes} />} />
         </div>
       </Container>
     </section>
