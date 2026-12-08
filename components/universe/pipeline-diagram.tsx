@@ -171,11 +171,14 @@ function Diagram({
   layout,
   alertTargets,
   focused,
+  size = "size-full",
   className,
 }: {
   layout: PipelineLayout;
   alertTargets: Set<number>;
   focused: string | null;
+  /** How the drawing is sized: by default it fills its container. */
+  size?: string;
   className?: string;
 }) {
   const labels = stageLabels(layout);
@@ -184,7 +187,7 @@ function Diagram({
       viewBox={viewBox(layout, labels)}
       aria-hidden="true"
       focusable="false"
-      className={cn("size-full", className)}
+      className={cn(size, className)}
     >
       {layout.edges.map((edge) => {
         const [a, b, c, d] = edge.points;
@@ -302,11 +305,17 @@ export function PipelineDiagram({
   config,
   title,
   focused = null,
+  portraitSize,
   className,
 }: {
   config: SceneConfig;
   title: string;
   focused?: string | null;
+  /**
+   * Sizing for the portrait drawing, in place of filling the container: e.g.
+   * "h-auto w-full max-h-[30rem]" keeps its own proportions up to a height.
+   */
+  portraitSize?: string;
   className?: string;
 }) {
   const landscape = layoutPipeline(config, "landscape");
@@ -334,6 +343,7 @@ export function PipelineDiagram({
         layout={portrait}
         alertTargets={alertTargets}
         focused={focused}
+        size={portraitSize}
         className="hidden portrait:block"
       />
     </figure>

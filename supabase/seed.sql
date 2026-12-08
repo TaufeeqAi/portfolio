@@ -107,7 +107,9 @@ join public.skill_categories c on c.slug = v.category_slug
 on conflict (category_id, name) do nothing;
 
 -- ---------------------------------------------------------------------------
--- Projects: the five flagships (D8), in the curated order
+-- Projects: the five flagships (D8), in the curated order, then two more that
+-- start as drafts. A draft stays private until the owner publishes it in the
+-- admin; the seed never changes a status.
 -- ---------------------------------------------------------------------------
 insert into public.projects (
   slug, status, featured, sort_order, title, category, tagline, summary, ownership,
@@ -262,6 +264,80 @@ The Show Sources panel in the interface lists each retrieved chunk with its file
   array['retrieval', 'agents'],
   'https://github.com/TaufeeqAi/multi-agentic-rag-2.0',
   'Answers show their sources: file, page, snippet, and score.'
+),
+-- Arogya AI, a hackathon prototype (claims arogya-01, 06, 07, 10, 14–18, 20, 26, 30 and 33, and
+-- 13, 21–23, 28 and 29 as reworded). A draft until the owner confirms the ownership line.
+(
+  'arogya-ai', 'draft', false, 6, 'Arogya AI', 'Voice AI · Health',
+  'A Hindi, Hinglish and English voice companion that explains a patient''s health records and acts only with their explicit approval.',
+  $t$Arogya AI is a voice-first health companion built for the Build with Agora hackathon in Bengaluru, on the problem statement "breaking language barriers through agentic voice AI". Patients speak Hindi, Hinglish or English. Agora's Conversational AI handles speech and turn-taking, and a LangGraph agent answers from the patient's own records: it explains lab results with links to their source, compares tests across reports and groups them by body system. Bookings, refills, record sharing and reminders run only after the patient approves each one, and the server checks that approval. All patient data is synthetic, and the clinic, pharmacy and provider it works with are simulations.$t$,
+  'Hackathon project · Build with Agora, Bengaluru · November 2026 · prototype on synthetic data',
+  $t$Health records in India are spread across labs, clinics and paper reports, and many patients would rather talk in Hindi or Hinglish than read an English lab report. A companion that helps them has to follow mixed-language speech, explain results from the patient's own records rather than from general knowledge, and never act for them — booking, ordering, sharing — without clear consent. It also has to refuse what it is not qualified to do: diagnose, or change a medicine's dose.$t$,
+  $t$- Reply in the language the patient is using, turn by turn, including English that speech recognition writes in Devanagari.
+- Ground every answer in the patient's records, with a link to the source report.
+- Make consent deterministic: the model can propose an action, but only the patient's explicit approval, checked on the server, carries it out.
+- Escalate emergencies and refuse diagnosis or dose advice without relying on the model's judgement.$t$,
+  $t$Agora's Conversational AI runs the voice side — speech recognition, voice activity detection and turn-taking — and sends each turn to the backend as a custom LLM endpoint. Replies stream back and are spoken with Murf's Falcon voices. The app is built with Expo and React Native, as a web app and an Android build.
+
+The backend is FastAPI. A LangGraph agent with 18 typed tools makes every decision; the configured model is Gemini Flash-Lite, with fallbacks. The patient's health memory is in PostgreSQL, with Qdrant for document search, and Redis carries events to the app over server-sent events, where they appear as cards. Uploaded reports are hashed and extracted by Gemini against a fixed schema, and extracted values stay out of comparisons until the patient confirms them.
+
+PostgreSQL, Qdrant and Redis run in Docker Compose, and the API, which also serves the web app, runs locally.$t$,
+  $t$Each turn passes a safety check before the agent sees it. Emergency patterns in English, Hinglish and Devanagari end the turn with a fixed instruction to call 112, and an embeddings-only NeMo Guardrails rail catches requests to change a dose, diagnose, or read another patient's data, answering with a fixed refusal. Neither path calls the model.
+
+Otherwise the agent reads the patient's history through its tools: confirmed observations, comparisons that only match the same test in the same unit, and body-system summaries against each lab's reference ranges. To act, it can only propose. A proposal is stored with a hash of its exact details and an expiry, and it runs once, only after the patient says yes in a later turn or taps approve in the app.
+
+Before the reply is spoken, an output check replaces any dose or diagnosis wording with a referral to the patient's doctor, and the text is shaped for speech: units are spelled out, and Hindi replies use Hindi numbers and times.$t$,
+  $t$Not formally evaluated yet.
+
+The repository has two scripted checks that run against live services: an end-to-end care-loop scenario with 12 assertions, and a red-team script with 9 cases covering prompt injection, approval in the same turn, diagnosis and medicine-change requests, another patient's data, a false premise, an overdose emergency and sharing without consent. The README reports that both passed on one run, but no logs or results are committed, so no pass rate is claimed here. Nothing runs in CI, and answer quality and speech recognition have not been evaluated.$t$,
+  $t$- A hackathon prototype: one synthetic patient, no sign-in, and no authentication on the API.
+- The clinic, pharmacy and provider are simulations inside the backend, so checking a booking re-reads the app's own record.
+- Consent and language detection rely on keyword lists, and the guardrail rail lets a turn through if it fails.
+- Conversation memory is held in the process and lost on restart; reminders are in-app only.
+- Parts of the original design, including object storage, a background worker and generated API clients, were deferred, as the README notes.
+- The test scripts need live services and model quota.$t$,
+  array['Python', 'FastAPI', 'LangGraph', 'Gemini', 'Agora Conversational AI', 'Murf TTS', 'NeMo Guardrails', 'PostgreSQL', 'Qdrant', 'Redis', 'Expo', 'React Native', 'TypeScript', 'Docker'],
+  array['LangGraph', 'Agora', 'Human-in-the-loop', 'Hinglish'],
+  array['voice', 'agents'],
+  'https://github.com/TaufeeqAi/arogya-ai',
+  'Consent is enforced in code, not left to the model: each proposed action is bound to its details, expires, and runs once after an explicit yes.'
+),
+-- NEXUS9, a multi-service prototype (claims nexus-02, 03, 06, 08, 09, 11, 22 and 24, and 01, 04,
+-- 10, 12, 15 and 21 as reworded). A draft until the owner settles the open questions about it.
+(
+  'nexus9', 'draft', false, 7, 'NEXUS9', 'Agentic sales outreach',
+  'A multi-service prototype in which LangGraph agents research leads and draft outreach, and nothing is sent without a person''s approval.',
+  $t$NEXUS9 is a self-hosted prototype of an AI-assisted outbound sales pipeline for a web and software services agency. When an operator adds a company, agents read its website through MCP tools, find gaps the agency could fix — SEO, performance, missing features — and match them to its services. A model then scores the lead's fit and drafts a personalised email, and every draft waits in an approval queue in a Next.js dashboard: nothing is sent until a person approves it. Replies are sorted by a classifier that can only return one of seven fixed labels.$t$,
+  'Prototype · 2026 · runs locally, not deployed',
+  $t$Outbound prospecting for a services business is mostly research: reading a company's website, spotting what it could improve, and writing a message that refers to it. Automating that goes wrong in familiar ways — generic messages, sending without review, and replies that smuggle instructions into an agent that has tools. NEXUS9 explores how much of the research and drafting agents can take on while a person stays in control of everything that is sent.$t$,
+  $t$- Turn a company's public website into a structured profile of fixable gaps and matching services.
+- Keep a person in the loop: nothing is sent without an explicit approval.
+- Keep replies from steering the agents: a reply can only ever become one of a fixed set of labels.
+- Let the team ask questions about the pipeline in plain language without a model ever writing SQL.$t$,
+  $t$NEXUS9 is a monorepo of separate services. A Next.js dashboard talks to a FastAPI backend, with SQLAlchemy and Alembic on PostgreSQL, which hands work to a Celery worker on Redis. The worker runs LangGraph subgraphs for research, qualification, drafting with approval, sending and reply handling, with their state checkpointed in PostgreSQL, so a graph paused for approval survives a restart.
+
+Tools live in eight standalone FastMCP servers, called over streamable HTTP: CRM, website analysis, browser automation, email, LinkedIn, calendar, analytics and social publishing. Each exposes metrics and a health check for Prometheus. Models are called through a factory that fails over between Anthropic, Groq and OpenAI, depending on which keys are set.
+
+Everything runs locally with Docker Compose; it has not been deployed.$t$,
+  $t$A new lead starts a chain of tasks. The research agent reads the company's site through the website-analysis tools, and a model turns the findings into a profile. Qualification scores the fit, falling back to rule-based scoring if the model call fails, and only qualified leads go on. The drafter writes the message, retrying when a guardrail flags banned patterns, and saves it with a 24-hour expiry.
+
+The graph then pauses on LangGraph's interrupt(). A reviewer approves or rejects the draft in the dashboard; the decision locks the draft's row and is idempotent, and only an approval dispatches the email, over SMTP.
+
+Replies arrive by webhook. A classifier with no tools sorts each one into one of seven labels — interested, question, not interested, out of scope, unsubscribe, hostile or other — and the follow-up step acts on the label alone: it updates the CRM, suppresses the lead or hands the conversation to a person.$t$,
+  $t$Not formally evaluated yet.
+
+The repository has pytest unit and integration tests, mostly against mocked services and a few that need a local PostgreSQL and Redis, plus Vitest and Playwright tests for the dashboard and pgTAP tests for the database policies. There is no CI and no recorded run, so no pass rate is claimed, and the quality of the drafts has not been evaluated.$t$,
+  $t$- A prototype that has only run locally; it is not deployed.
+- Some planned parts are empty placeholders, including the Slack server, two analytics tools and several test modules.
+- The supervisor graph in the design is not used: Celery tasks chain the subgraphs directly.
+- Follow-up touches are counted but never drafted or sent, inbox polling is a stub, and three scheduled jobs name tasks that do not exist.
+- Progress events from the agents do not reach the dashboard, because the endpoint they post to is missing.
+- Registration is open, so any new account can approve sends; there is no unsubscribe header, and suppression is not checked before a first email.$t$,
+  array['Python', 'LangGraph', 'FastMCP', 'FastAPI', 'PostgreSQL', 'Celery', 'Redis', 'Next.js', 'TypeScript', 'SQLAlchemy', 'Docker', 'Prometheus', 'Grafana'],
+  array['LangGraph', 'MCP', 'Human-in-the-loop', 'Celery'],
+  array['agents', 'backend'],
+  'https://github.com/TaufeeqAi/nexusAI',
+  'Nothing is sent without a person''s approval: each draft pauses the graph on LangGraph''s interrupt() until a reviewer decides.'
 )
 on conflict (slug) do update set
   -- Fill only what is still empty; never touch status, ordering, or edited text.
@@ -331,6 +407,41 @@ set next_steps = $t$- Build a labelled question set and measure retrieval with a
 - De-duplicate retrieved passages: in the demo recording, one passage fills several of the top results.
 - Add a verification step that checks each answer against the passages it cites.$t$
 where slug = 'pdf-rag' and next_steps = '';
+
+update public.projects
+set next_steps = $t$- Add sign-in and per-patient authorisation, so the API can serve more than one demo patient.
+- Commit the end-to-end and red-team runs as logs, and run them in CI against a pinned model.
+- Replace keyword consent with a structured confirmation step, and make the guardrail rail fail closed.
+- Persist conversation state, and move reminders to a background worker.
+- Connect one real provider API in a sandbox, so checking an action means checking an external system.$t$
+where slug = 'arogya-ai' and next_steps = '';
+
+update public.projects
+set next_steps = $t$- Remove the empty placeholders, or finish them, so the repository matches its design.
+- Route the pipeline through the supervisor graph, or update the design to the Celery chain the code uses.
+- Wire up the scheduled jobs and the progress events, and run the existing tests in CI.
+- Close registration, and add an unsubscribe header and a suppression check before any first email.
+- Rate drafts for a fixed set of companies with human reviewers before quoting any quality result.$t$
+where slug = 'nexus9' and next_steps = '';
+
+-- Key decisions, from each repository's architecture decision records.
+update public.projects
+set decisions = $t$LangGraph is the only decision-maker (ADR-010). Agora's Conversational AI could run its own model; instead it calls the backend as a custom LLM, so one graph decides every turn and there are no competing decision loops. The cost is that the backend has to answer fast enough for a voice conversation, so a slow turn gets a short spoken filler.
+
+Guardrails are a defence, not the authority (ADR-008). The NeMo Guardrails rail compares embeddings only, adding no model call to the voice loop, and what the agent may actually do is enforced by its tools and the approval checks rather than by the rail.
+
+Consequential actions need explicit approval (ADR-014). A proposal is bound to a hash of its details, re-checked before it runs, and expires, so a later yes cannot approve something different from what the patient was offered.
+
+The interface is a typed card registry (ADR-013). The agent's events can only render as one of the app's predefined cards, so no model-generated code ever runs in the app.$t$
+where slug = 'arogya-ai' and decisions = '';
+
+update public.projects
+set decisions = $t$Every integration is a standalone MCP server (ADR-0001). Each one fails, scales and is reused on its own, and an agent sees only the tools it is given; the cost is more containers to run. The servers serve their metrics and health checks from inside the MCP process rather than from sidecars, so the number of containers does not double (ADR-0005).
+
+Replies are quarantined (ADR-0003). Reply text never reaches a step that can call tools: a classifier with no tools turns it into one of seven labels, and only the label travels on, so instructions hidden in a reply cannot steer the agents.
+
+No model writes SQL (ADR-0006). A question about the pipeline maps onto a fixed list of database views through a closed set of options, and the analytics role can only read. It answers fewer kinds of questions than free-form text-to-SQL would, but no query can be injected.$t$
+where slug = 'nexus9' and decisions = '';
 
 -- The demo video the owner published with the project (LinkedIn post, June 2025).
 update public.projects
@@ -590,6 +701,117 @@ set scene_config = $scene$
 $scene$::jsonb
 where slug = 'pdf-rag' and scene_config is null;
 
+-- Arogya AI (claims arogya-01, 06, 10, 15–18 and 20, and 22, 23 and 29 as reworded)
+update public.projects
+set scene_config = $scene$
+{
+  "version": 1,
+  "metaphor": "acoustic-rings",
+  "accent": "periwinkle",
+  "layout": "linear",
+  "stages": [
+    { "id": "patient-speech", "label": "Patient speaks", "kind": "input",
+      "description": "The patient talks to the companion in Hindi, Hinglish or English, in the web app or the Android build. The microphone stays muted until the greeting ends." },
+    { "id": "speech-recognition", "label": "Agora speech recognition", "kind": "model",
+      "description": "Agora's Conversational AI transcribes the speech, detects when the patient has finished, and sends each turn to the backend as a call to a custom LLM endpoint." },
+    { "id": "typed-message", "label": "Typed message", "kind": "input",
+      "description": "Patients can also type. A typed message joins the same pipeline, and the reply comes back as text instead of speech." },
+    { "id": "reply-language", "label": "Reply language", "kind": "process",
+      "description": "Word lists choose English, Roman Hinglish or Devanagari for this turn's reply, including English that speech recognition wrote in Devanagari. A saved preference takes precedence." },
+    { "id": "safety-check", "label": "Emergency and safety check", "kind": "gate",
+      "description": "Emergency patterns in three scripts, then an embeddings-only NeMo Guardrails rail for dose changes, diagnoses, another patient's data and jailbreaks. Neither calls the model." },
+    { "id": "fixed-response", "label": "Fixed reply", "kind": "output",
+      "description": "An emergency gets a fixed instruction to call 112 and an emergency card in the app; a blocked request gets a pre-written refusal." },
+    { "id": "agent", "label": "LangGraph agent", "kind": "model",
+      "description": "Gemini Flash-Lite, with fallbacks, chooses among 18 typed tools, under a prompt that rules out diagnosis and keeps spoken replies short." },
+    { "id": "health-memory", "label": "Health memory", "kind": "store",
+      "description": "Confirmed observations, lab reports and medicines in PostgreSQL, with Qdrant for document search. Comparisons only match the same test in the same unit, and answers link to their source." },
+    { "id": "approval", "label": "Patient approval", "kind": "gate",
+      "description": "A proposed booking, refill, share or reminder is stored with a hash of its details and a ten-minute expiry. It runs once, after the patient says yes in a later turn or taps approve." },
+    { "id": "simulated-services", "label": "Simulated clinic and pharmacy", "kind": "tool",
+      "description": "Approved actions run against simulations inside the backend: a slot check and booking, a sandbox pharmacy order, a seven-day share grant, or medicine reminders." },
+    { "id": "output-check", "label": "Output check", "kind": "gate",
+      "description": "Dose-change or diagnosis wording in the final reply is replaced with a referral to the patient's doctor." },
+    { "id": "spoken-reply", "label": "Spoken reply", "kind": "output",
+      "description": "The reply streams back in whole sentences, with units spelled out and Hindi numbers and times, and Agora speaks it with Murf's Falcon voices. The app shows the turn as cards." }
+  ],
+  "edges": [
+    { "from": "patient-speech", "to": "speech-recognition" },
+    { "from": "speech-recognition", "to": "reply-language" },
+    { "from": "typed-message", "to": "reply-language" },
+    { "from": "reply-language", "to": "safety-check" },
+    { "from": "safety-check", "to": "fixed-response", "variant": "alert" },
+    { "from": "safety-check", "to": "agent" },
+    { "from": "agent", "to": "health-memory", "variant": "branch" },
+    { "from": "agent", "to": "approval", "variant": "branch" },
+    { "from": "approval", "to": "simulated-services", "variant": "branch" },
+    { "from": "agent", "to": "output-check" },
+    { "from": "output-check", "to": "spoken-reply" }
+  ]
+}
+$scene$::jsonb
+where slug = 'arogya-ai' and scene_config is null;
+
+-- NEXUS9 (claims nexus-06, 08, 09 and 11, and 10, 12, 15 and 21 as reworded)
+update public.projects
+set scene_config = $scene$
+{
+  "version": 1,
+  "metaphor": "tool-hub",
+  "accent": "periwinkle",
+  "layout": "linear",
+  "stages": [
+    { "id": "lead-intake", "label": "Lead added", "kind": "input",
+      "description": "An operator adds a company in the Next.js dashboard, or starts a campaign. FastAPI writes the lead to PostgreSQL and queues the research task." },
+    { "id": "website-research", "label": "Website research", "kind": "tool",
+      "description": "The research agent reads the company's site through MCP tools that look for technical, SEO, performance and UX gaps, careers pages, social proof and pricing. A cached profile is reused." },
+    { "id": "company-profile", "label": "Company profile", "kind": "model",
+      "description": "A model turns the findings into a profile that maps each gap to a service the agency sells. Calls fail over between Anthropic, Groq and OpenAI." },
+    { "id": "fit-scoring", "label": "Fit scoring", "kind": "model",
+      "description": "The model scores the lead's fit from 0 to 1, mainly on fixable gaps and matching services. If the call fails, a rule-based score is used instead." },
+    { "id": "qualification", "label": "Qualified?", "kind": "gate",
+      "description": "Only a lead the scorer recommends, with a score of at least 0.5, goes on to drafting." },
+    { "id": "disqualified", "label": "Disqualified", "kind": "output",
+      "description": "The pipeline stops, and the lead is marked disqualified." },
+    { "id": "draft", "label": "Personalised draft", "kind": "model",
+      "description": "The drafter writes a cold email from the research and the best-matched services, retrying up to three times when a guardrail flags banned patterns. A fixed template is the last resort." },
+    { "id": "human-approval", "label": "Human approval", "kind": "gate",
+      "description": "The draft is saved with a 24-hour expiry, and the graph pauses on LangGraph's interrupt(). A reviewer approves or rejects it in the dashboard; the decision locks the row and is idempotent." },
+    { "id": "rejected", "label": "Rejected or expired", "kind": "output",
+      "description": "Nothing is sent: the draft is closed, and the lead stops here." },
+    { "id": "email-send", "label": "Email sent", "kind": "tool",
+      "description": "Only an approval dispatches the send: a rate check, then the email MCP server sends it over SMTP within a per-mailbox daily cap." },
+    { "id": "reply-received", "label": "Reply received", "kind": "process",
+      "description": "Reply webhooks hash each message to drop duplicates, store only the hash, and queue the text for classification." },
+    { "id": "reply-classifier", "label": "Reply classifier", "kind": "model",
+      "description": "Rules first, then a model with no tools, sort the reply into one of seven labels. Anything else becomes other, and later steps see only the label." },
+    { "id": "follow-up", "label": "Follow-up from the label", "kind": "process",
+      "description": "The label alone decides the CRM update: a status change, suppression, or advancing the cadence counter." },
+    { "id": "suppressed", "label": "Suppressed or halted", "kind": "output",
+      "description": "Unsubscribe and hostile replies suppress the lead; not-interested and out-of-scope replies halt the cadence." },
+    { "id": "person-handoff", "label": "Handed to a person", "kind": "output",
+      "description": "Interested replies and questions stop the automation; interested leads also get calendar availability, and a person takes the conversation from there." }
+  ],
+  "edges": [
+    { "from": "lead-intake", "to": "website-research" },
+    { "from": "website-research", "to": "company-profile" },
+    { "from": "company-profile", "to": "fit-scoring" },
+    { "from": "fit-scoring", "to": "qualification" },
+    { "from": "qualification", "to": "disqualified", "variant": "alert" },
+    { "from": "qualification", "to": "draft" },
+    { "from": "draft", "to": "human-approval" },
+    { "from": "human-approval", "to": "rejected", "variant": "alert" },
+    { "from": "human-approval", "to": "email-send" },
+    { "from": "email-send", "to": "reply-received" },
+    { "from": "reply-received", "to": "reply-classifier" },
+    { "from": "reply-classifier", "to": "follow-up" },
+    { "from": "follow-up", "to": "person-handoff" },
+    { "from": "follow-up", "to": "suppressed", "variant": "alert" }
+  ]
+}
+$scene$::jsonb
+where slug = 'nexus9' and scene_config is null;
+
 -- Which case study demonstrates which tool (rendered on the homepage and /about).
 insert into public.project_skills (project_id, skill_id)
 select p.id, s.id
@@ -618,7 +840,13 @@ from (values
   ('Redis', 'koyalai'),
   ('Langfuse', 'emma'), ('Langfuse', 'koyalai'),
   ('Prometheus / Grafana', 'koyalai'),
-  ('RAGAS / DeepEval', 'emma')
+  ('RAGAS / DeepEval', 'emma'),
+  -- The two drafts: these links show only once a project is published.
+  ('LangGraph', 'arogya-ai'), ('LangChain', 'arogya-ai'), ('NeMo Guardrails', 'arogya-ai'),
+  ('Qdrant', 'arogya-ai'), ('Python', 'arogya-ai'), ('FastAPI', 'arogya-ai'), ('Redis', 'arogya-ai'),
+  ('Docker', 'arogya-ai'),
+  ('LangGraph', 'nexus9'), ('LangChain', 'nexus9'), ('MCP / FastMCP', 'nexus9'), ('Python', 'nexus9'),
+  ('FastAPI', 'nexus9'), ('Docker', 'nexus9'), ('Redis', 'nexus9'), ('Prometheus / Grafana', 'nexus9')
 ) as v (skill_name, project_slug)
 join public.skills s on s.name = v.skill_name
 join public.projects p on p.slug = v.project_slug

@@ -16,7 +16,13 @@ export function ArchitectureDiagram({ config, title }: { config: SceneConfig; ti
     <div data-testid="architecture-diagram">
       <figure>
         <div className="border-border bg-bg-soft rounded-[var(--radius-card)] border p-4 sm:p-6">
-          <PipelineDiagram config={config} title={title} className="portrait:h-[30rem]" />
+          {/* On phones the drawing keeps its own proportions, so a wide one leaves no
+              empty band, and a tall one stops at 30rem. */}
+          <PipelineDiagram
+            config={config}
+            title={title}
+            portraitSize="h-auto w-full max-h-[30rem]"
+          />
           {/* On narrow screens the drawing numbers its stages; this is its key. The
               full list below is the text alternative, so the key is hidden from
               assistive technology. */}

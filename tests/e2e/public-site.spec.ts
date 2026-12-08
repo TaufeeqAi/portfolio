@@ -191,7 +191,14 @@ test.describe("case study", () => {
   test("unknown, draft and placeholder slugs are real 404s that aren't indexed", async ({
     page,
   }) => {
-    for (const slug of ["does-not-exist", E2E_DRAFT_SLUG, "__placeholder__"]) {
+    // arogya-ai and nexus9 are the seed's own drafts.
+    for (const slug of [
+      "does-not-exist",
+      E2E_DRAFT_SLUG,
+      "arogya-ai",
+      "nexus9",
+      "__placeholder__",
+    ]) {
       const response = await page.goto(`/projects/${slug}`);
       expect(response?.status(), slug).toBe(404);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(
@@ -241,7 +248,9 @@ test.describe("other pages", () => {
   test("the sitemap lists published case studies only", async ({ request }) => {
     const sitemap = await (await request.get("/sitemap.xml")).text();
     expect(sitemap).toContain("/projects/emma</loc>");
-    expect(sitemap).not.toContain(E2E_DRAFT_SLUG);
+    for (const draft of [E2E_DRAFT_SLUG, "arogya-ai", "nexus9"]) {
+      expect(sitemap).not.toContain(draft);
+    }
   });
 });
 

@@ -27,6 +27,8 @@ function seededConfigs(): Map<string, unknown> {
 
 const seeded = seededConfigs();
 const FLAGSHIPS = ["agent-compute-fabric", "emma", "koyalai", "iris", "pdf-rag"];
+/** Seeded as drafts: their pipelines must be valid before the owner publishes them. */
+const SEEDED_DRAFTS = ["arogya-ai", "nexus9"];
 const emma = sceneConfigSchema.parse(seeded.get("emma"));
 
 function config(overrides: Partial<SceneConfig> = {}): SceneConfig {
@@ -52,8 +54,8 @@ function errorsFor(value: unknown): string[] {
 }
 
 describe("scene_config validation", () => {
-  it("accepts every seeded pipeline, one for each flagship", () => {
-    expect([...seeded.keys()].sort()).toEqual([...FLAGSHIPS].sort());
+  it("accepts every seeded pipeline: one for each flagship and each seeded draft", () => {
+    expect([...seeded.keys()].sort()).toEqual([...FLAGSHIPS, ...SEEDED_DRAFTS].sort());
     for (const [slug, value] of seeded) {
       const parsed = sceneConfigSchema.safeParse(value);
       expect(parsed.success, `${slug}: ${parsed.error?.message}`).toBe(true);
