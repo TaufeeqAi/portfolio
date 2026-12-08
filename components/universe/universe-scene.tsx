@@ -31,7 +31,10 @@ import {
 } from "@/lib/projects/constellation";
 import {
   layoutPipeline,
+  SIDE_LABEL_OFFSET,
   STAGE_RADIUS,
+  type LabelSide,
+  type LaidOutStage,
   type Orientation,
   type PipelineLayout,
 } from "@/lib/universe/layout";
@@ -145,6 +148,13 @@ const FOCUS_LEAN = 0.12;
 const LABEL_ROOM_Y = 28;
 /** Stage labels closer than this vertically share a row and must not overlap. */
 const LABEL_BAND_PX = 40;
+/** How each stage label sits against its anchor (see labelAnchor in the pipeline). */
+const LABEL_PLACEMENT: Record<LabelSide, string> = {
+  above: "-translate-x-1/2 -translate-y-full",
+  below: "-translate-x-1/2",
+  right: "-translate-y-1/2 text-left",
+  left: "-translate-x-full -translate-y-1/2 text-right",
+};
 /** With less room than this per label, stage labels show their numbers only... */
 const COMPACT_ROOM_PX = 64;
 /** ...until there is this much again (a gap, so they don't flicker at the threshold). */
@@ -181,12 +191,13 @@ function orientationOf(frame: Frame): Orientation {
 
 /**
  * Backs the camera off until `content` fits the part of the canvas the panel
- * and the Exit bar leave visible, less `padY` pixels above and below, and
- * shifts its target so the content is centred in that part.
+ * and the Exit bar leave visible, less `padY` pixels above and below and
+ * `padX` pixels at each side, and shifts its target so the content is
+ * centred in what remains.
  */
-function fit(content: Content, frame: Frame, padY = 0): Pose {
+function fit(content: Content, frame: Frame, padY = 0, padX = { left: 0, right: 0 }): Pose {
   const { width, height, inset } = frame;
-  const visibleWidth = Math.max(160, width - inset.right);
+  const visibleWidth = Math.max(160, width - inset.right - padX.left - padX.right);
   const visibleHeight = Math.max(160, height - inset.top - inset.bottom - 2 * padY);
   const distance = Math.max(
     (content.height * height) / (visibleHeight * 2 * TAN),
@@ -194,7 +205,7 @@ function fit(content: Content, frame: Frame, padY = 0): Pose {
   );
   const perPixel = (2 * distance * TAN) / Math.max(1, height);
   return {
-    x: content.x + (inset.right / 2) * perPixel,
+    x: content.x + ((inset.right + padX.right - padX.left) / 2) * perPixel,
     y: content.y + ((inset.top - inset.bottom) / 2) * perPixel,
     z: content.z,
     distance,
@@ -209,6 +220,9 @@ const OVERVIEW: Content = {
   height: CONSTELLATION_FRAME.height,
 };
 
+/** World units framed beside the outermost stage centres: the module and room for a label. */
+const MARGIN_X = STAGE_RADIUS + 0.75;
+
 /** The open pipeline's stage centres plus room for the modules and their labels. */
 function pipelineContent(layout: PipelineLayout, origin: Vec3): Content {
   const { minX, maxX, minY, maxY } = layout.bounds;
@@ -216,9 +230,34 @@ function pipelineContent(layout: PipelineLayout, origin: Vec3): Content {
     x: origin[0] + (minX + maxX) / 2,
     y: origin[1] + (minY + maxY) / 2,
     z: PIPELINE_Z,
-    width: maxX - minX + 2 * (STAGE_RADIUS + 0.75),
+    width: maxX - minX + 2 * MARGIN_X,
     height: maxY - minY + 2 * (STAGE_RADIUS + 0.6),
   };
+}
+
+/** About how wide a stage label is on one line, in CSS pixels: "05 Name" in 11 px monospace, in its chip. */
+const labelWidth = (stage: LaidOutStage) => (stage.label.length + 3) * 7.3 + 14;
+
+/**
+ * Pixels to keep clear at each side, given a first fit, so a label beside its
+ * module (at most as wide as its room) ends inside the view rather than under
+ * the panel or past the edge.
+ */
+function sideLabelPadding(layout: PipelineLayout, pose: Pose, frame: Frame) {
+  const perPixel = (2 * pose.distance * TAN) / Math.max(1, frame.height);
+  const { minX, maxX } = layout.bounds;
+  const pad = { left: 0, right: 0 };
+  for (const stage of layout.stages) {
+    if (stage.labelSide !== "right" && stage.labelSide !== "left") continue;
+    const width = Math.min(labelWidth(stage), stage.labelRoom / perPixel);
+    const framed =
+      stage.labelSide === "right"
+        ? maxX + MARGIN_X - stage.position.x - SIDE_LABEL_OFFSET
+        : stage.position.x - SIDE_LABEL_OFFSET - (minX - MARGIN_X);
+    const over = width - framed / perPixel;
+    if (over > 0) pad[stage.labelSide] = Math.max(pad[stage.labelSide], over + LABEL_EDGE_PX);
+  }
+  return pad;
 }
 
 export default function UniverseScene({
@@ -269,10 +308,11 @@ export default function UniverseScene({
     height: 1,
     inset: { top: TOP_INSET, right: 0, bottom: 0 },
   });
+  /** Whether `frame` holds a real measurement yet; poses computed before it are placeholders. */
+  const measured = useRef(false);
   const anchors = useRef(new Map<string, { object: Object3D; local: Vector3 }>());
   const invalidate = useRef<(() => void) | null>(null);
   const timeline = useRef<gsap.core.Timeline | null>(null);
-  const rigTween = useRef<gsap.core.Tween | null>(null);
   const veilTimer = useRef(0);
   const destination = useRef({ project, stage });
   const interactUntil = useRef(0);
@@ -321,7 +361,10 @@ export default function UniverseScene({
       const layout = entry[orientationOf(frame.current)];
       const origin = origins.get(target) ?? [0, 0, 0];
       const content = pipelineContent(layout, origin);
-      const pose = fit(content, frame.current, LABEL_ROOM_Y);
+      const first = fit(content, frame.current, LABEL_ROOM_Y);
+      const pad = sideLabelPadding(layout, first, frame.current);
+      const pose =
+        pad.left > 0 || pad.right > 0 ? fit(content, frame.current, LABEL_ROOM_Y, pad) : first;
       const focused = focus ? layout.stages.find((item) => item.id === focus) : undefined;
       // Reduced motion keeps the camera still while stages are stepped through.
       if (!focused || reducedMotion) return pose;
@@ -336,7 +379,6 @@ export default function UniverseScene({
 
   /** Puts the camera where it belongs at once: first layout, resizes, reduced motion. */
   const snap = useCallback(() => {
-    rigTween.current?.kill();
     const { project: target, stage: focus } = destination.current;
     Object.assign(rig.current, poseFor(target, focus));
     requestFrame();
@@ -350,7 +392,6 @@ export default function UniverseScene({
       const target = requested && entries.has(requested) ? requested : null;
       const stageId = target ? focus : null;
       timeline.current?.kill();
-      rigTween.current?.kill();
       window.clearTimeout(veilTimer.current);
       const pose = poseFor(target, stageId);
       const level = { targetAzimuth: 0, targetPolar: 0, targetZoom: 1 };
@@ -455,16 +496,22 @@ export default function UniverseScene({
     [entries, poseFor, reducedMotion, requestFrame],
   );
 
-  // React → scene: the selection drives the director; the first one only places the camera.
-  const started = useRef(false);
+  // React → scene: the selection drives the director; the first one only places
+  // the camera. A change before the canvas has been measured waits for the
+  // measurement (see below): a flight planned on the placeholder frame would end
+  // in the wrong place. The effect running again with the same selection (as
+  // React does in development) changes nothing.
+  const applied = useRef<string | null>(null);
+  const flightPending = useRef(false);
   useEffect(() => {
     destination.current = { project, stage };
-    if (!started.current) {
-      started.current = true;
-      snap();
-      return;
-    }
-    transition(project, stage);
+    const selection = `${project ?? ""}/${stage ?? ""}`;
+    if (selection === applied.current) return;
+    const first = applied.current === null;
+    applied.current = selection;
+    if (first) snap();
+    else if (!measured.current) flightPending.current = true;
+    else transition(project, stage);
   }, [project, stage, snap, transition]);
 
   useEffect(() => {
@@ -483,16 +530,16 @@ export default function UniverseScene({
     requestFrame();
   }, [reducedMotion, requestFrame]);
 
-  // Stop every tween when the scene goes away.
-  useEffect(
-    () => () => {
+  // Stop every tween when the scene goes away. (Development mounts everything
+  // twice, with a cleanup in between, so the mount sets alive again.)
+  useEffect(() => {
+    alive.current = true;
+    return () => {
       alive.current = false;
       timeline.current?.kill();
-      rigTween.current?.kill();
       window.clearTimeout(veilTimer.current);
-    },
-    [],
-  );
+    };
+  }, []);
 
   // Measure the canvas and the panel over it (the observer reports once at the
   // start, then on every change). The camera re-frames at once; a change of
@@ -515,14 +562,19 @@ export default function UniverseScene({
         height: rect.height,
         inset: { top: TOP_INSET, right, bottom },
       };
+      measured.current = true;
       setOrientation(orientationOf(frame.current));
       snap();
+      if (flightPending.current) {
+        flightPending.current = false;
+        transition(destination.current.project, destination.current.stage);
+      }
     };
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     if (panel.current) observer.observe(panel.current);
     return () => observer.disconnect();
-  }, [panel, snap]);
+  }, [panel, snap, transition]);
 
   // The ticker: idle frames at a low rate, the full rate while anything moves
   // (and on the full tier while packets stream). While it runs at the full rate
@@ -785,10 +837,7 @@ export default function UniverseScene({
           />
         </Canvas>
         {/* Decorative copies of the labels, placed over the canvas every frame. The panel carries the real names. */}
-        <div
-          ref={labels}
-          className="group/labels pointer-events-none absolute inset-0 overflow-hidden"
-        >
+        <div ref={labels} className="pointer-events-none absolute inset-0 overflow-hidden">
           {nodes.map((node) => {
             const active = node.slug === (project ?? preview);
             return (
@@ -815,16 +864,18 @@ export default function UniverseScene({
           {layout?.stages.map((item) => {
             const active = item.id === stage;
             const hovered = item.id === hoverStage;
-            // Each label wraps within the room to its neighbours (--stage-room,
-            // set by the LabelProjector). Short of room, only the numbers show;
-            // the focused or hovered stage always shows its name, on top.
+            // Each label wraps within the room it has (--label-room, set by the
+            // LabelProjector). Short of room, only its number shows; the
+            // focused or hovered stage always shows its name, on top.
             const named = active || hovered;
             return (
               <div
                 key={`${rendered}:${item.id}`}
                 data-label={`stage:${item.id}`}
+                data-side={item.labelSide}
+                data-room={item.labelRoom}
                 className={cn(
-                  "absolute top-0 left-0 opacity-0 will-change-transform",
+                  "group/label absolute top-0 left-0 opacity-0 will-change-transform",
                   named && "z-10",
                 )}
               >
@@ -836,14 +887,12 @@ export default function UniverseScene({
                     "border-border/60 bg-bg/70 text-text-muted data-[active=true]:border-accent/70 data-[active=true]:bg-bg/90 data-[active=true]:text-text data-[hovered=true]:bg-bg/90 data-[hovered=true]:text-text block w-max rounded-[0.375rem] border px-1.5 py-0.5 text-center font-mono text-[0.6875rem] leading-snug tracking-[0.06em] transition-[color,opacity,border-color] duration-[var(--motion-standard)] data-[dimmed=true]:opacity-60",
                     named
                       ? "whitespace-nowrap"
-                      : "line-clamp-2 max-w-[calc(var(--stage-room,14rem)-6px)] text-balance",
-                    item.labelSide === "above"
-                      ? "-translate-x-1/2 -translate-y-full"
-                      : "-translate-x-1/2",
+                      : "line-clamp-2 max-w-[calc(var(--label-room,14rem)-6px)] text-balance group-data-[compact=true]/label:max-w-none",
+                    LABEL_PLACEMENT[item.labelSide],
                   )}
                 >
                   <span className="text-text-subtle">{String(item.number).padStart(2, "0")}</span>
-                  <span className={named ? undefined : "group-data-[compact=true]/labels:hidden"}>
+                  <span className={named ? undefined : "group-data-[compact=true]/label:hidden"}>
                     {" "}
                     {item.label}
                   </span>
@@ -1017,6 +1066,13 @@ function CameraController({
 
 const clamp01 = (value: number) => Math.min(1, Math.max(0, value));
 
+/** A stage label placed this frame, with its own room in pixels (-1: its row's room). */
+type PlacedLabel = { element: HTMLElement; room: number };
+
+/** Whether `px` is too little room for a name, with a gap between the thresholds so labels don't flicker. */
+const short = (wasShort: boolean, px: number) =>
+  wasShort ? px < FULL_ROOM_PX : px < COMPACT_ROOM_PX;
+
 /**
  * Places the HTML labels over their objects once per frame, after every object
  * has moved and before the frame is drawn, so labels never trail the scene.
@@ -1030,17 +1086,24 @@ function LabelProjector({
   anchorsRef: RefObject<Map<string, { object: Object3D; local: Vector3 }>>;
   labelsRef: RefObject<HTMLDivElement | null>;
 }) {
-  const point = useRef<Vector3 | null>(null);
-  // Scratch kept between frames: where this frame's stage labels sit.
-  const placed = useRef<{ xs: number[]; ys: number[] }>({ xs: [], ys: [] });
-  const room = useRef({ px: -1, compact: false });
+  const points = useRef<{ world: Vector3; projected: Vector3 } | null>(null);
+  // Scratch kept between frames: this frame's stage labels, and the rows their
+  // labels above or below their modules form.
+  const placed = useRef<{ labels: PlacedLabel[]; xs: number[]; ys: number[] }>({
+    labels: [],
+    xs: [],
+    ys: [],
+  });
+  const crowded = useRef(false);
 
   useFrame(({ camera, size }) => {
     const state = sceneRef.current;
     const container = labelsRef.current;
     if (!container) return;
-    const projected = (point.current ??= new Vector3());
-    const { xs, ys } = placed.current;
+    points.current ??= { world: new Vector3(), projected: new Vector3() };
+    const { world, projected } = points.current;
+    const { labels, xs, ys } = placed.current;
+    labels.length = 0;
     xs.length = 0;
     ys.length = 0;
     // A couple of dozen elements: looking them up each frame is cheaper than tracking them.
@@ -1050,19 +1113,43 @@ function LabelProjector({
       let opacity = 0;
       if (anchor) {
         anchor.object.updateWorldMatrix(true, false);
-        projected.copy(anchor.local).applyMatrix4(anchor.object.matrixWorld).project(camera);
+        world.copy(anchor.local).applyMatrix4(anchor.object.matrixWorld);
+        projected.copy(world).project(camera);
         if (projected.z < 1 && Math.abs(projected.x) < 1.1 && Math.abs(projected.y) < 1.1) {
           let x = ((projected.x + 1) / 2) * size.width;
           const y = ((1 - projected.y) / 2) * size.height;
           if (key.startsWith("stage:")) {
             opacity = clamp01((state.unfold - 0.55) / 0.45);
-            xs.push(x);
-            ys.push(y);
+            const side = (element.dataset.side ?? "below") as LabelSide;
+            let room = -1;
+            if (side === "right" || side === "left") {
+              // A label beside its module may reach as far as the layout's room
+              // for it, and no further than the edge of the canvas.
+              const reach = Number(element.dataset.room ?? 0) * (side === "right" ? 1 : -1);
+              projected
+                .copy(world)
+                .setX(world.x + reach)
+                .project(camera);
+              const edge = side === "right" ? size.width - LABEL_EDGE_PX - x : x - LABEL_EDGE_PX;
+              room = Math.max(
+                0,
+                Math.min(Math.abs(((projected.x + 1) / 2) * size.width - x), edge),
+              );
+            } else {
+              xs.push(x);
+              ys.push(y);
+            }
+            labels.push({ element, room });
             // The focused or hovered label shows its whole name, so keep it on screen.
             const label = element.firstElementChild as HTMLElement | null;
             if (label && (label.dataset.active === "true" || label.dataset.hovered === "true")) {
-              const half = label.offsetWidth / 2 + LABEL_EDGE_PX;
-              x = Math.min(Math.max(x, half), Math.max(half, size.width - half));
+              const width = label.offsetWidth;
+              const start = side === "right" ? 0 : side === "left" ? -width : -width / 2;
+              const min = LABEL_EDGE_PX - start;
+              x = Math.min(
+                Math.max(x, min),
+                Math.max(min, size.width - LABEL_EDGE_PX - width - start),
+              );
             }
           } else {
             const open = key === `node:${state.open}`;
@@ -1074,8 +1161,11 @@ function LabelProjector({
       element.style.opacity = opacity.toFixed(3);
     }
 
-    // Each stage label may be as wide as the gap to its nearest neighbour in the
-    // same row; with too little room, only the numbers show (see the markup).
+    // A label above or below its module may be as wide as the gap between the
+    // nearest two such labels in one row, so every row reads alike; a label
+    // beside its module has its own room. With too little room, a label shows
+    // only its number (see the markup), and when the rows are that crowded,
+    // every label does.
     let nearest = Infinity;
     for (let i = 0; i < xs.length; i += 1) {
       for (let j = i + 1; j < xs.length; j += 1) {
@@ -1084,16 +1174,16 @@ function LabelProjector({
         }
       }
     }
-    const current = room.current;
-    const px = Number.isFinite(nearest) ? Math.round(nearest) : 240;
-    if (px !== current.px) {
-      current.px = px;
-      container.style.setProperty("--stage-room", `${px}px`);
-    }
-    const compact = current.compact ? px < FULL_ROOM_PX : px < COMPACT_ROOM_PX;
-    if (compact !== current.compact) {
-      current.compact = compact;
-      container.dataset.compact = String(compact);
+    const rowRoom = Number.isFinite(nearest) ? nearest : 240;
+    crowded.current = short(crowded.current, rowRoom);
+    for (const { element, room } of labels) {
+      const px = Math.round(room < 0 ? rowRoom : room);
+      if (element.dataset.px !== String(px)) {
+        element.dataset.px = String(px);
+        element.style.setProperty("--label-room", `${px}px`);
+      }
+      const compact = crowded.current || short(element.dataset.compact === "true", px);
+      if (element.dataset.compact !== String(compact)) element.dataset.compact = String(compact);
     }
   }, 1);
   return null;

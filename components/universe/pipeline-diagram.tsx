@@ -1,5 +1,6 @@
 import {
   layoutPipeline,
+  SIDE_LABEL_OFFSET,
   STAGE_RADIUS,
   type LaidOutStage,
   type Orientation,
@@ -43,11 +44,16 @@ const MAX_ROOM = 260;
 /** Labels nearer than this vertically share a row. */
 const LABEL_BAND = 60;
 const LABEL_OFFSET = R + 26;
+/** A label beside its module starts this far from its centre, as in 3D. */
+const SIDE_OFFSET = SIDE_LABEL_OFFSET * UNIT;
+
+const beside = (stage: LaidOutStage) => stage.labelSide === "right" || stage.labelSide === "left";
 
 /**
- * Each stage's label as lines: as wide as the gap to its nearest neighbour in
- * the same row allows, and only the number where even that is too tight. The
- * side panel always lists the full names.
+ * Each stage's label as lines. A label above or below its module is as wide as
+ * the gap to its nearest such neighbour in the same row allows; a label beside
+ * its module takes the room the layout gave it. Where even that is too tight,
+ * only the number shows. The side panel always lists the full names.
  */
 function stageLabels(layout: PipelineLayout): Map<string, string[]> {
   const type = LABEL_TYPE[layout.orientation];
@@ -55,13 +61,18 @@ function stageLabels(layout: PipelineLayout): Map<string, string[]> {
     -stage.position.y * UNIT + (stage.labelSide === "above" ? -LABEL_OFFSET : LABEL_OFFSET);
   const labels = new Map<string, string[]>();
   for (const stage of layout.stages) {
-    let room = MAX_ROOM;
-    for (const other of layout.stages) {
-      if (other !== stage && Math.abs(labelY(stage) - labelY(other)) < LABEL_BAND) {
-        room = Math.min(room, Math.abs(stage.position.x - other.position.x) * UNIT);
+    let width = stage.labelRoom * UNIT;
+    if (!beside(stage)) {
+      let room = MAX_ROOM;
+      for (const other of layout.stages) {
+        if (other === stage || beside(other)) continue;
+        if (Math.abs(labelY(stage) - labelY(other)) < LABEL_BAND) {
+          room = Math.min(room, Math.abs(stage.position.x - other.position.x) * UNIT);
+        }
       }
+      width = room - LABEL_GAP;
     }
-    const perLine = Math.floor((room - LABEL_GAP) / (GLYPH * type.size));
+    const perLine = Math.floor(width / (GLYPH * type.size));
     const number = String(stage.number).padStart(2, "0");
     labels.set(
       stage.id,
@@ -95,9 +106,17 @@ function viewBox(layout: PipelineLayout, labels: Map<string, string[]>) {
     const lines = labels.get(stage.id) ?? [];
     const width = Math.max(0, ...lines.map((line) => line.length)) * GLYPH * type.size;
     const height = lines.length * lineHeight;
-    const top = stage.labelSide === "above" ? y - LABEL_OFFSET - height : y + LABEL_OFFSET;
-    add(x - width / 2, top);
-    add(x + width / 2, top + height);
+    if (stage.labelSide === "right") {
+      add(x + SIDE_OFFSET, y - height / 2);
+      add(x + SIDE_OFFSET + width, y + height / 2);
+    } else if (stage.labelSide === "left") {
+      add(x - SIDE_OFFSET - width, y - height / 2);
+      add(x - SIDE_OFFSET, y + height / 2);
+    } else {
+      const top = stage.labelSide === "above" ? y - LABEL_OFFSET - height : y + LABEL_OFFSET;
+      add(x - width / 2, top);
+      add(x + width / 2, top + height);
+    }
   }
   // A Bézier curve stays inside the hull of its control points.
   for (const edge of layout.edges) for (const p of edge.points) add(p.x * UNIT, -p.y * UNIT);
@@ -215,11 +234,30 @@ function StageMark({
   lines: string[];
   orientation: Orientation;
 }) {
-  const above = stage.labelSide === "above";
+  const side = stage.labelSide;
   const type = LABEL_TYPE[orientation];
   const lineHeight = type.size * LINE_HEIGHT;
   const x = stage.position.x * UNIT;
   const y = -stage.position.y * UNIT;
+  const spread = (lines.length - 1) * lineHeight;
+  // Above: the last line sits on the offset. Below: the first hangs from it.
+  // Beside: the lines centre on the module.
+  const text: {
+    x: number;
+    y: number;
+    baseline: "auto" | "hanging" | "central";
+    anchor: "start" | "middle" | "end";
+  } =
+    side === "above"
+      ? { x: 0, y: -LABEL_OFFSET - spread, baseline: "auto", anchor: "middle" }
+      : side === "below"
+        ? { x: 0, y: LABEL_OFFSET, baseline: "hanging", anchor: "middle" }
+        : {
+            x: side === "right" ? SIDE_OFFSET : -SIDE_OFFSET,
+            y: -spread / 2,
+            baseline: "central",
+            anchor: side === "right" ? "start" : "end",
+          };
   return (
     <g transform={`translate(${x.toFixed(1)} ${y.toFixed(1)})`}>
       {focused ? <circle r={R * 1.45} className="stroke-text fill-none" strokeWidth={1.5} /> : null}
@@ -233,9 +271,9 @@ function StageMark({
         <StageShape kind={stage.kind} />
       </g>
       <text
-        y={above ? -LABEL_OFFSET - (lines.length - 1) * lineHeight : LABEL_OFFSET}
-        dominantBaseline={above ? "auto" : "hanging"}
-        textAnchor="middle"
+        y={text.y}
+        dominantBaseline={text.baseline}
+        textAnchor={text.anchor}
         fontSize={type.size}
         // A halo in the background colour keeps text readable where a path passes behind it.
         className={cn(
@@ -244,7 +282,7 @@ function StageMark({
         )}
       >
         {lines.map((line, index) => (
-          <tspan key={index} x={0} dy={index === 0 ? 0 : lineHeight}>
+          <tspan key={index} x={text.x} dy={index === 0 ? 0 : lineHeight}>
             {index === 0 ? (
               <>
                 <tspan className="fill-text-subtle">{line.slice(0, 2)}</tspan>

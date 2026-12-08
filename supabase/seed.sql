@@ -326,6 +326,206 @@ set scene_config = $scene$
 $scene$::jsonb
 where slug = 'emma' and scene_config is null;
 
+-- Agent Compute Fabric (claims acf-01 … acf-05, acf-07, acf-08; acf-10 stated as a limitation)
+update public.projects
+set scene_config = $scene$
+{
+  "version": 1,
+  "metaphor": "compute-lattice",
+  "accent": "periwinkle",
+  "layout": "linear",
+  "stages": [
+    { "id": "agent", "label": "Agent", "kind": "input",
+      "description": "An AI agent that needs to run the code it wrote. Generated code is untrusted by definition: it can be wrong, and it can be steered by a prompt injection." },
+    { "id": "mcp-server", "label": "MCP server", "kind": "tool",
+      "description": "Exposes the sandbox as 16 MCP tools, so an agent drives it through the same protocol it uses for its other tools." },
+    { "id": "developer", "label": "Developer", "kind": "input",
+      "description": "Developers reach the same operations through the REST API, the SDKs or the CLI." },
+    { "id": "developer-platform", "label": "REST API, SDKs and CLI", "kind": "process",
+      "description": "A REST API described by an OpenAPI document and checked by a conformance suite, Python and TypeScript SDKs (not yet published to a package registry), and a CLI." },
+    { "id": "host-agent", "label": "Rust host agent", "kind": "process",
+      "description": "Written in Rust, it drives Firecracker through its API. The platform in front of it has so far run only against an in-memory host, not end to end against real microVMs." },
+    { "id": "journal", "label": "Write-ahead journal", "kind": "store",
+      "description": "Every lifecycle operation is written here first. After a crash, a recovery decision table decides what happens to each sandbox from its last journaled state, so an interrupted operation is not silently lost." },
+    { "id": "jailer", "label": "Jailer", "kind": "gate",
+      "description": "Each microVM starts under Firecracker's jailer: chroot, a PID namespace, cgroup v2, a per-VM user id and seccomp." },
+    { "id": "confinement-check", "label": "Confinement check", "kind": "gate",
+      "description": "After start-up the host agent reads the applied confinement back from /proc and verifies it, rather than trusting the configuration. A test forbids running with seccomp disabled." },
+    { "id": "microvm", "label": "Firecracker microVM", "kind": "process",
+      "description": "The untrusted code runs here, never directly on the host: a microVM gives each run its own kernel behind hardware virtualisation." },
+    { "id": "snapshot", "label": "Snapshot and restore", "kind": "store",
+      "description": "A sandbox can be snapshotted and restored." },
+    { "id": "network-policy", "label": "Network policy", "kind": "gate",
+      "description": "Each sandbox gets either no network or an explicit egress allowlist." },
+    { "id": "egress-relay", "label": "Egress relay", "kind": "output",
+      "description": "Allowlisted traffic is redirected with nftables to a relay that only forwards to permitted destinations." }
+  ],
+  "edges": [
+    { "from": "agent", "to": "mcp-server" },
+    { "from": "mcp-server", "to": "host-agent" },
+    { "from": "developer", "to": "developer-platform" },
+    { "from": "developer-platform", "to": "host-agent" },
+    { "from": "host-agent", "to": "journal" },
+    { "from": "journal", "to": "jailer" },
+    { "from": "jailer", "to": "confinement-check" },
+    { "from": "confinement-check", "to": "microvm" },
+    { "from": "microvm", "to": "snapshot", "variant": "branch" },
+    { "from": "microvm", "to": "network-policy" },
+    { "from": "network-policy", "to": "egress-relay" }
+  ]
+}
+$scene$::jsonb
+where slug = 'agent-compute-fabric' and scene_config is null;
+
+-- KoyalAI (claims koyal-02, koyal-03, koyal-05 … koyal-07). The case study lists the
+-- graph's parts without their order; the order follows backend/agents/graph.py.
+update public.projects
+set scene_config = $scene$
+{
+  "version": 1,
+  "metaphor": "braided-ribbons",
+  "accent": "periwinkle",
+  "layout": "linear",
+  "stages": [
+    { "id": "phone-call", "label": "Phone call", "kind": "input",
+      "description": "Calls arrive over LiveKit SIP: inbound calls, or the outbound dialer's campaigns. Tested only in a local, simulated environment; the SIP number is a placeholder." },
+    { "id": "speech-to-text", "label": "Speech to text", "kind": "model",
+      "description": "Sarvam AI transcribes the caller's speech." },
+    { "id": "language-detection", "label": "Language detection", "kind": "process",
+      "description": "The graph's first node. The detected language is updated on every utterance, so the agent follows a caller who switches between Hindi, English and Hinglish mid-call." },
+    { "id": "input-guardrails", "label": "Input guardrails", "kind": "gate",
+      "description": "NeMo input guardrails check what the caller said." },
+    { "id": "emergency-detector", "label": "Emergency detector", "kind": "gate",
+      "description": "A multilingual emergency detector recognises distress in Hindi, English and Hinglish." },
+    { "id": "escalation", "label": "Escalation", "kind": "output",
+      "description": "Answers with an escalation response in the caller's language. It stops there: transfer to a human over SIP is not implemented." },
+    { "id": "translation-bridge", "label": "Translation bridge", "kind": "process",
+      "description": "Translates the caller's words into English for retrieval and the language model." },
+    { "id": "retrieval", "label": "Cross-lingual retrieval", "kind": "store",
+      "description": "LaBSE, a language-agnostic sentence encoder, with vectors in Qdrant isolated per tenant, so a Hindi question can match an English document and each tenant searches only its own data. In this pipeline it searches with the English translation, or the original words when there is none." },
+    { "id": "answer-drafting", "label": "Answer drafting", "kind": "model",
+      "description": "The configured language model, Llama 3.3 70B hosted on Groq, drafts an English answer from the retrieved context." },
+    { "id": "verification", "label": "Verification", "kind": "model",
+      "description": "A second LLM call checks the answer against the retrieved context. It is advisory: the reply continues either way." },
+    { "id": "reply-translation", "label": "Reply translation", "kind": "process",
+      "description": "The English answer is translated back into the caller's language." },
+    { "id": "output-guardrails", "label": "Output guardrails", "kind": "gate",
+      "description": "NeMo output guardrails check the reply before it is spoken." },
+    { "id": "text-to-speech", "label": "Text to speech", "kind": "model",
+      "description": "Sarvam AI speaks the reply." },
+    { "id": "spoken-reply", "label": "Spoken reply", "kind": "output",
+      "description": "The reply goes back to the caller over LiveKit SIP." }
+  ],
+  "edges": [
+    { "from": "phone-call", "to": "speech-to-text" },
+    { "from": "speech-to-text", "to": "language-detection" },
+    { "from": "language-detection", "to": "input-guardrails" },
+    { "from": "input-guardrails", "to": "emergency-detector" },
+    { "from": "emergency-detector", "to": "escalation", "variant": "alert" },
+    { "from": "emergency-detector", "to": "translation-bridge" },
+    { "from": "translation-bridge", "to": "retrieval" },
+    { "from": "retrieval", "to": "answer-drafting" },
+    { "from": "answer-drafting", "to": "verification" },
+    { "from": "verification", "to": "reply-translation" },
+    { "from": "reply-translation", "to": "output-guardrails" },
+    { "from": "output-guardrails", "to": "text-to-speech" },
+    { "from": "text-to-speech", "to": "spoken-reply" }
+  ]
+}
+$scene$::jsonb
+where slug = 'koyalai' and scene_config is null;
+
+-- Iris (claims iris-01, iris-03, iris-04 as experimental, iris-06)
+update public.projects
+set scene_config = $scene$
+{
+  "version": 1,
+  "metaphor": "tool-hub",
+  "accent": "teal",
+  "layout": "fan-out",
+  "stages": [
+    { "id": "interface", "label": "Streamlit interface", "kind": "input",
+      "description": "Where agents are created and chatted with, on top of the FastAPI backend." },
+    { "id": "agent-api", "label": "FastAPI backend", "kind": "process",
+      "description": "Creates agents from their JSON configuration and passes each message to the agent it is for." },
+    { "id": "agent", "label": "LangGraph agent", "kind": "model",
+      "description": "Loads the tools the MCP servers expose and runs a tool-calling loop: the model picks a tool, the call goes to the server that provides it, and the result comes back to the graph." },
+    { "id": "mcp-client", "label": "MCP client", "kind": "process",
+      "description": "LangChain's MultiServerMCPClient connects the agent to every MCP server." },
+    { "id": "discord", "label": "Discord", "kind": "tool",
+      "description": "A custom FastMCP server for Discord." },
+    { "id": "telegram", "label": "Telegram", "kind": "tool",
+      "description": "A custom FastMCP server for Telegram." },
+    { "id": "finance", "label": "Finance", "kind": "tool",
+      "description": "A custom FastMCP server for finance." },
+    { "id": "web-search", "label": "Web search", "kind": "tool",
+      "description": "A custom FastMCP server for web search." },
+    { "id": "rag", "label": "RAG", "kind": "tool",
+      "description": "A custom FastMCP server for retrieval, backed by ChromaDB with MiniLM embeddings." },
+    { "id": "marketplace", "label": "Marketplace", "kind": "tool",
+      "description": "Experimental, added in version 3: an MCP server through which one agent can delegate work to another." },
+    { "id": "answer", "label": "Answer", "kind": "output",
+      "description": "Each tool result comes back to the graph, and the loop continues until the agent can answer." }
+  ],
+  "edges": [
+    { "from": "interface", "to": "agent-api" },
+    { "from": "agent-api", "to": "agent" },
+    { "from": "agent", "to": "mcp-client" },
+    { "from": "mcp-client", "to": "discord" },
+    { "from": "mcp-client", "to": "telegram" },
+    { "from": "mcp-client", "to": "finance" },
+    { "from": "mcp-client", "to": "web-search" },
+    { "from": "mcp-client", "to": "rag" },
+    { "from": "mcp-client", "to": "marketplace", "variant": "branch" },
+    { "from": "discord", "to": "answer" },
+    { "from": "telegram", "to": "answer" },
+    { "from": "finance", "to": "answer" },
+    { "from": "web-search", "to": "answer" },
+    { "from": "rag", "to": "answer" }
+  ]
+}
+$scene$::jsonb
+where slug = 'iris' and scene_config is null;
+
+-- Multi-Agentic PDF RAG (claims rag-01, rag-04, rag-08)
+update public.projects
+set scene_config = $scene$
+{
+  "version": 1,
+  "metaphor": "document-stack",
+  "accent": "periwinkle",
+  "layout": "converge",
+  "stages": [
+    { "id": "pdf-upload", "label": "PDF upload", "kind": "input",
+      "description": "PDFs are uploaded through the Streamlit interface to the FastAPI backend." },
+    { "id": "ingestion", "label": "Ingestion agent", "kind": "process",
+      "description": "Extracts and chunks the PDF text." },
+    { "id": "embedding", "label": "Embedding agent", "kind": "model",
+      "description": "Encodes the chunks with SentenceTransformers into Qdrant." },
+    { "id": "qdrant", "label": "Qdrant", "kind": "store",
+      "description": "Holds the encoded chunks, ready for retrieval." },
+    { "id": "question", "label": "Question", "kind": "input",
+      "description": "A question about the uploaded PDFs, asked in the Streamlit interface." },
+    { "id": "retrieval", "label": "Retrieval agent", "kind": "process",
+      "description": "Finds the most relevant chunks for the question." },
+    { "id": "answer-agent", "label": "Answer agent", "kind": "model",
+      "description": "Writes the response with a Groq-hosted Llama model. It is the only step that calls a language model, and there is no verification step." },
+    { "id": "answer", "label": "Answer with sources", "kind": "output",
+      "description": "The Show Sources panel lists each retrieved chunk with its file, page, snippet and score, so an answer can be traced back to the text it used." }
+  ],
+  "edges": [
+    { "from": "pdf-upload", "to": "ingestion" },
+    { "from": "ingestion", "to": "embedding" },
+    { "from": "embedding", "to": "qdrant" },
+    { "from": "qdrant", "to": "retrieval" },
+    { "from": "question", "to": "retrieval" },
+    { "from": "retrieval", "to": "answer-agent" },
+    { "from": "answer-agent", "to": "answer" }
+  ]
+}
+$scene$::jsonb
+where slug = 'pdf-rag' and scene_config is null;
+
 -- Which case study demonstrates which tool (rendered on the homepage and /about).
 insert into public.project_skills (project_id, skill_id)
 select p.id, s.id

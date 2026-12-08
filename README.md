@@ -110,8 +110,8 @@ of two tiers, which steps down on slow hardware and falls back to the diagrams i
 A project's pipeline is edited as JSON in its editor's "3D architecture" section, checked as you
 type, and previewed privately at `/admin/projects/<id>/universe`. The links to it (hero, footer,
 case studies) appear once "Link to the Systems Universe" is on in Settings; until then the page
-works for anyone with the URL but isn't indexed. Details, budgets and EMMA's stage-by-stage sources
-are in [the universe notes](docs/universe.md).
+works for anyone with the URL but isn't indexed. Details, budgets and every pipeline's
+stage-by-stage sources are in [the universe notes](docs/universe.md).
 
 ## Content and builds
 

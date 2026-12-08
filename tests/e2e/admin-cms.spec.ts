@@ -174,6 +174,13 @@ test("a project goes from draft to published, live edits, and back", async ({ re
   await expectPublic(request, `/projects/${SLUG}`, (status, html) => {
     expect(status).toBe(200);
     expect(html).toContain(`First tagline ${RUN}`);
+    // It has no 3D architecture, so nothing links to one...
+    expect(html).not.toContain("Explore this architecture in 3D");
+  });
+  // ...and the universe lists it with a link to its case study instead.
+  await expectPublic(request, "/universe", (status, html) => {
+    expect(status).toBe(200);
+    expect(html).toContain(`href="/projects/${SLUG}"`);
   });
 
   // Editing a published case study updates the live page, no deploy needed.
@@ -494,10 +501,8 @@ test("links to the Systems Universe appear only while it's switched on", async (
   await expectPublic(request, "/projects/emma", (_status, html) => {
     expect(html).toContain('href="/universe?project=emma"');
   });
-  // A project without a 3D architecture gets no link to one.
-  await expectPublic(request, "/projects/iris", (status, html) => {
-    expect(status).toBe(200);
-    expect(html).not.toContain("Explore this architecture in 3D");
+  await expectPublic(request, "/projects/iris", (_status, html) => {
+    expect(html).toContain('href="/universe?project=iris"');
   });
   await expectPublic(request, "/sitemap.xml", (_status, xml) => {
     expect(xml).toMatch(/\/universe<\/loc>/);

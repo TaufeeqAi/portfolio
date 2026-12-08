@@ -24,7 +24,13 @@ import {
   type ShaderMaterial,
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { STAGE_RADIUS, type LaidOutStage, type PipelineLayout } from "@/lib/universe/layout";
+import {
+  SIDE_LABEL_OFFSET,
+  STAGE_RADIUS,
+  type LabelSide,
+  type LaidOutStage,
+  type PipelineLayout,
+} from "@/lib/universe/layout";
 import type { UniverseTier } from "@/lib/universe/tier";
 import type { SceneAccent, StageKind } from "@/lib/universe/types";
 import { emissive, holoMaterialParameters, UNIVERSE_COLOR } from "./universe-materials";
@@ -81,6 +87,21 @@ const shared = {
 };
 
 const easeOut = (t: number) => 1 - (1 - t) ** 3;
+
+/** Where a stage's label attaches, relative to its module: clear of it on the label's side. */
+function labelAnchor(side: LabelSide) {
+  const above = STAGE_RADIUS + 0.24;
+  switch (side) {
+    case "above":
+      return new Vector3(0, above, 0);
+    case "below":
+      return new Vector3(0, -above, 0);
+    case "right":
+      return new Vector3(SIDE_LABEL_OFFSET, 0, 0);
+    case "left":
+      return new Vector3(-SIDE_LABEL_OFFSET, 0, 0);
+  }
+}
 
 /** How far each stage has unfolded: later ranks follow the earlier ones. */
 function stageProgress(unfold: number, rank: number, maxRank: number) {
@@ -215,8 +236,7 @@ function StageModule({
   const scratch = useRef<Vector3 | null>(null);
 
   useEffect(() => {
-    const offset = (STAGE_RADIUS + 0.24) * (stage.labelSide === "above" ? 1 : -1);
-    register(`stage:${stage.id}`, group.current, new Vector3(0, offset, 0));
+    register(`stage:${stage.id}`, group.current, labelAnchor(stage.labelSide));
     return () => register(`stage:${stage.id}`, null);
   }, [register, stage.id, stage.labelSide]);
 

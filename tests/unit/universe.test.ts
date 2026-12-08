@@ -3,7 +3,13 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { UniverseProject } from "@/lib/content/types";
 import type { DeviceHints } from "@/lib/projects/scene-tier";
-import { bezierPoint, layoutPipeline, STAGE_RADIUS } from "@/lib/universe/layout";
+import {
+  bezierPoint,
+  layoutPipeline,
+  SIDE_LABEL_OFFSET,
+  STAGE_RADIUS,
+  type LaidOutStage,
+} from "@/lib/universe/layout";
 import { wrapLabel } from "@/lib/universe/labels";
 import { universeNodes } from "@/lib/universe/nodes";
 import { parseSceneConfigText, readSceneConfig, sceneConfigSchema } from "@/lib/universe/schema";
@@ -11,17 +17,17 @@ import { parseSelection, selectionHref } from "@/lib/universe/selection";
 import { staticReasonFor, universeTierFor } from "@/lib/universe/tier";
 import type { SceneConfig } from "@/lib/universe/types";
 
-/** EMMA's pipeline exactly as supabase/seed.sql stores it. */
-function seededEmmaConfig(): unknown {
+/** Every pipeline in supabase/seed.sql, by project slug, exactly as stored. */
+function seededConfigs(): Map<string, unknown> {
   const seed = readFileSync(join(process.cwd(), "supabase", "seed.sql"), "utf8");
-  const match = /set scene_config = \$scene\$([\s\S]*?)\$scene\$::jsonb\s+where slug = 'emma'/.exec(
-    seed,
-  );
-  if (!match) throw new Error("EMMA's scene_config is missing from the seed");
-  return JSON.parse(match[1]!);
+  const pattern =
+    /set scene_config = \$scene\$([\s\S]*?)\$scene\$::jsonb\s+where slug = '([a-z0-9-]+)'/g;
+  return new Map([...seed.matchAll(pattern)].map((match) => [match[2]!, JSON.parse(match[1]!)]));
 }
 
-const emma = sceneConfigSchema.parse(seededEmmaConfig());
+const seeded = seededConfigs();
+const FLAGSHIPS = ["agent-compute-fabric", "emma", "koyalai", "iris", "pdf-rag"];
+const emma = sceneConfigSchema.parse(seeded.get("emma"));
 
 function config(overrides: Partial<SceneConfig> = {}): SceneConfig {
   return {
@@ -46,6 +52,14 @@ function errorsFor(value: unknown): string[] {
 }
 
 describe("scene_config validation", () => {
+  it("accepts every seeded pipeline, one for each flagship", () => {
+    expect([...seeded.keys()].sort()).toEqual([...FLAGSHIPS].sort());
+    for (const [slug, value] of seeded) {
+      const parsed = sceneConfigSchema.safeParse(value);
+      expect(parsed.success, `${slug}: ${parsed.error?.message}`).toBe(true);
+    }
+  });
+
   it("accepts the seeded EMMA pipeline", () => {
     expect(emma.stages).toHaveLength(11);
     expect(emma.edges.filter((edge) => edge.variant === "alert")).toEqual([
@@ -114,7 +128,7 @@ describe("scene_config validation", () => {
   it("reads stored values defensively", () => {
     expect(readSceneConfig(null)).toBeNull();
     expect(readSceneConfig({ version: 1, stages: [] })).toBeNull();
-    expect(readSceneConfig(seededEmmaConfig())?.stages).toHaveLength(11);
+    expect(readSceneConfig(seeded.get("emma"))?.stages).toHaveLength(11);
   });
 });
 
@@ -144,16 +158,22 @@ describe("pipeline layout", () => {
     expect(reply.position.x).toBeLessThan(rerank.position.x);
   });
 
-  it("centres the stages and keeps modules apart", () => {
-    const layout = layoutPipeline(emma, "landscape");
-    const { minX, maxX, minY, maxY } = layout.bounds;
-    expect(minX + maxX).toBeCloseTo(0);
-    expect(minY + maxY).toBeCloseTo(0);
-    for (const a of layout.stages) {
-      for (const b of layout.stages) {
-        if (a === b) continue;
-        const distance = Math.hypot(a.position.x - b.position.x, a.position.y - b.position.y);
-        expect(distance).toBeGreaterThan(STAGE_RADIUS * 2.5);
+  it("centres the stages and keeps modules apart, for every seeded pipeline", () => {
+    for (const [slug, value] of seeded) {
+      for (const orientation of ["landscape", "portrait"] as const) {
+        const layout = layoutPipeline(sceneConfigSchema.parse(value), orientation);
+        const { minX, maxX, minY, maxY } = layout.bounds;
+        expect(minX + maxX, slug).toBeCloseTo(0);
+        expect(minY + maxY, slug).toBeCloseTo(0);
+        for (const a of layout.stages) {
+          for (const b of layout.stages) {
+            if (a === b) continue;
+            const distance = Math.hypot(a.position.x - b.position.x, a.position.y - b.position.y);
+            expect(distance, `${slug} ${orientation}: ${a.id} and ${b.id}`).toBeGreaterThan(
+              STAGE_RADIUS * 2.5,
+            );
+          }
+        }
       }
     }
   });
@@ -195,9 +215,9 @@ describe("pipeline layout", () => {
     expect(wrap.points[2].x).toBeGreaterThan(wrap.points[3].x);
   });
 
-  it("fans parallel stages out on both sides of the main path", () => {
-    const tools = ["discord", "telegram", "finance", "web", "rag"];
-    const fan = config({
+  const tools = ["discord", "telegram", "finance", "web", "rag"];
+  const fan = () =>
+    config({
       layout: "fan-out",
       stages: [
         { id: "request", label: "Request", description: "In.", kind: "input" },
@@ -213,13 +233,146 @@ describe("pipeline layout", () => {
         ]),
       ],
     });
-    const layout = layoutPipeline(sceneConfigSchema.parse(fan));
+
+  it("fans parallel stages out on both sides of the main path", () => {
+    const layout = layoutPipeline(sceneConfigSchema.parse(fan()));
     const lanes = layout.stages
       .filter((stage) => tools.includes(stage.id))
       .map((stage) => stage.lane);
     expect([...lanes].sort((a, b) => a - b)).toEqual([-2, -1, 0, 1, 2]);
     expect(new Set(layout.stages.map((stage) => stage.line))).toEqual(new Set([0]));
     expect(layout.routes).toHaveLength(5);
+  });
+
+  it("lets an input that joins later wait just before the stage it feeds", () => {
+    const join = config({
+      layout: "converge",
+      stages: [
+        { id: "upload", label: "Upload", description: "In.", kind: "input" },
+        { id: "parse", label: "Parse", description: "Parses.", kind: "process" },
+        { id: "store", label: "Store", description: "Keeps.", kind: "store" },
+        { id: "question", label: "Question", description: "Asks.", kind: "input" },
+        { id: "search", label: "Search", description: "Finds.", kind: "process" },
+        { id: "answer", label: "Answer", description: "Out.", kind: "output" },
+      ],
+      edges: [
+        { from: "upload", to: "parse" },
+        { from: "parse", to: "store" },
+        { from: "store", to: "search" },
+        { from: "question", to: "search" },
+        { from: "search", to: "answer" },
+      ],
+    });
+    const byId = new Map(
+      layoutPipeline(sceneConfigSchema.parse(join)).stages.map((stage) => [stage.id, stage]),
+    );
+    const question = byId.get("question")!;
+    expect(question.rank).toBe(byId.get("search")!.rank - 1);
+    expect(question.lane).not.toBe(0);
+    expect(question.position.x).toBeCloseTo(byId.get("store")!.position.x);
+  });
+
+  it("labels a stack of parallel stages beside them, and its ends outside it", () => {
+    const layout = layoutPipeline(sceneConfigSchema.parse(fan()));
+    const side = new Map(
+      layout.stages
+        .filter((stage) => tools.includes(stage.id))
+        .map((stage) => [stage.lane, stage.labelSide]),
+    );
+    expect(Object.fromEntries(side)).toEqual({
+      "2": "above",
+      "1": "right",
+      "0": "right",
+      "-1": "right",
+      "-2": "below",
+    });
+    // A label beside its module gets the room up to the next module in its row.
+    const middle = layout.stages.find((stage) => tools.includes(stage.id) && stage.lane === 0)!;
+    const outer = layout.stages.find((stage) => tools.includes(stage.id) && stage.lane === 1)!;
+    expect(middle.labelRoom).toBeGreaterThan(0);
+    expect(middle.labelRoom).toBeLessThan(outer.labelRoom);
+    // Portrait labels always sit below their modules.
+    const portrait = layoutPipeline(sceneConfigSchema.parse(fan()), "portrait");
+    expect(new Set(portrait.stages.map((stage) => stage.labelSide))).toEqual(new Set(["below"]));
+  });
+
+  it("moves one of two labels that would face each other across a gap", () => {
+    // Seven stages wrap onto two lines of four. The alert branch leaves the
+    // first line's last stage and lands in the second line's outward lane,
+    // which points back up at it.
+    const ids = ["a", "b", "c", "d", "e", "f", "g"];
+    const wrapped = config({
+      stages: [
+        ...ids.map((id) => ({ id, label: id, description: "Step.", kind: "process" as const })),
+        { id: "alarm", label: "Alarm", description: "Alert.", kind: "output" },
+      ],
+      edges: [
+        ...ids.slice(1).map((id, index) => ({ from: ids[index]!, to: id })),
+        { from: "d", to: "alarm", variant: "alert" },
+      ],
+    });
+    const layout = layoutPipeline(sceneConfigSchema.parse(wrapped));
+    const byId = new Map(layout.stages.map((stage) => [stage.id, stage]));
+    const alarm = byId.get("alarm")!;
+    const overhead = byId.get("d")!;
+    expect(alarm.line).toBe(1);
+    expect(alarm.position.x).toBeCloseTo(overhead.position.x);
+    expect(alarm.labelSide).toBe("above");
+    expect(overhead.labelSide).toBe("above");
+  });
+
+  it("gives every seeded label room on its side", () => {
+    const inColumn = (a: LaidOutStage, b: LaidOutStage) =>
+      Math.abs(a.position.x - b.position.x) < 0.6;
+    const inRow = (a: LaidOutStage, b: LaidOutStage) => Math.abs(a.position.y - b.position.y) < 0.6;
+    for (const [slug, value] of seeded) {
+      const layout = layoutPipeline(sceneConfigSchema.parse(value), "landscape");
+      for (const stage of layout.stages) {
+        const others = layout.stages.filter((other) => other !== stage);
+        const where = `${slug}: ${stage.id} (${stage.labelSide})`;
+        if (stage.labelSide === "above" || stage.labelSide === "below") {
+          const up = stage.labelSide === "above" ? 1 : -1;
+          // Nothing too close on the label's side...
+          for (const other of others.filter((other) => inColumn(stage, other))) {
+            const distance = (other.position.y - stage.position.y) * up;
+            if (distance > 0) expect(distance, where).toBeGreaterThanOrEqual(1.2);
+            // ...and no label facing it across the same gap.
+            const facing = stage.labelSide === "above" ? "below" : "above";
+            if (distance > 0 && other.labelSide === facing) {
+              expect(distance, `${where} faces ${other.id}`).toBeGreaterThanOrEqual(2.4);
+            }
+          }
+          // Nor a label beside its module running along the row it hangs into.
+          for (const other of others) {
+            if (other.labelSide !== "right" && other.labelSide !== "left") continue;
+            const gap = (other.position.y - stage.position.y) * up;
+            if (gap <= 0 || gap >= 1.2) continue;
+            const direction = other.labelSide === "right" ? 1 : -1;
+            const start = other.position.x + direction * SIDE_LABEL_OFFSET;
+            const end = start + direction * other.labelRoom;
+            const clear =
+              stage.position.x <= Math.min(start, end) - 0.6 ||
+              stage.position.x >= Math.max(start, end) + 0.6;
+            expect(clear, `${where} hangs over ${other.id}'s label`).toBe(true);
+          }
+        } else {
+          const direction = stage.labelSide === "right" ? 1 : -1;
+          const reach = SIDE_LABEL_OFFSET + stage.labelRoom + STAGE_RADIUS;
+          for (const other of others.filter((other) => inRow(stage, other))) {
+            const distance = (other.position.x - stage.position.x) * direction;
+            if (distance > 0)
+              expect(distance, `${where} reaches ${other.id}`).toBeGreaterThan(reach);
+          }
+        }
+      }
+    }
+  });
+
+  it("keeps EMMA's labels where they were", () => {
+    const layout = layoutPipeline(emma, "landscape");
+    for (const stage of layout.stages) {
+      expect(stage.labelSide, stage.id).toBe(stage.id === "escalation" ? "above" : "below");
+    }
   });
 
   it("is deterministic", () => {

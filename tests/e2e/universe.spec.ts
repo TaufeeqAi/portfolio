@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { resolveLocalSupabase } from "./support/local-supabase";
+import { E2E_DRAFT_SLUG, resolveLocalSupabase } from "./support/local-supabase";
 
 /**
  * The Systems Universe (/universe): an opt-in 3D layer over a panel that works
@@ -8,8 +8,9 @@ import { resolveLocalSupabase } from "./support/local-supabase";
  * panel and the diagrams. Tests that need the scene make WebGL report a
  * hardware renderer, and it then really renders, in software.
  *
- * The seed gives EMMA a pipeline (11 stages, one alert branch); the other
- * projects have none, so they link straight to their case studies.
+ * The seed gives each flagship a pipeline; these tests walk through EMMA's
+ * (11 stages, one alert branch). A project without one, such as the CMS
+ * test's, links straight to its case study (see admin-cms.spec.ts).
  */
 test.skip(!resolveLocalSupabase(), "Needs the local Supabase stack: run `pnpm db:start` first.");
 
@@ -82,10 +83,10 @@ test.describe("the HTML universe", () => {
       await expect(panel(page).getByRole("heading", { name: "Explore the systems" })).toBeVisible();
       await expect(page.locator("canvas")).toHaveCount(0);
 
-      // Systems without a pipeline link straight to their case study.
+      // Every flagship's architecture unfolds.
       await expect(
-        panel(page).getByRole("link", { name: "Read the case study for Iris" }),
-      ).toHaveAttribute("href", "/projects/iris");
+        panel(page).getByRole("button", { name: /Unfold the architecture/ }),
+      ).toHaveCount(5);
 
       // EMMA unfolds through an ordinary form submission.
       await emmaButton(page).click();
@@ -123,7 +124,7 @@ test.describe("the HTML universe", () => {
       await expect(selectedStage(page)).toContainText("Stage 5 of 11 · Output · Alert path");
       await expect(stageButton(page, "Escalation")).toContainText("Alert");
 
-      for (const path of ["/universe?project=nope", "/universe?project=iris"]) {
+      for (const path of ["/universe?project=nope", `/universe?project=${E2E_DRAFT_SLUG}`]) {
         await page.goto(path);
         await expect(
           panel(page).getByRole("heading", { name: "Explore the systems" }),
