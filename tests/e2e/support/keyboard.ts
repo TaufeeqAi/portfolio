@@ -21,6 +21,9 @@ export type TabStop = { name: string; ring: boolean; covered: boolean };
  * hides it completely. Stops when focus leaves the page or comes back to the first stop.
  */
 export async function tabStops(page: Page, limit = 200): Promise<TabStop[]> {
+  // A part of the page that streams in after the rest (the navigation's current-page
+  // mark) replaces what was there: wait for it, or focus could sit in what gets replaced.
+  await page.waitForFunction(() => !document.querySelector('template[id^="B:"]'));
   const stops: TabStop[] = [];
   let first: string | null = null;
   for (let press = 0; press < limit; press += 1) {

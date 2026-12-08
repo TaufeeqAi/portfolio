@@ -24,13 +24,21 @@ async function revealsReady(page: Page) {
   await expect(page.locator("[data-reveal-waiting]")).toBeAttached({ timeout: 15_000 });
 }
 
-/** Scrolls a step at a time to the bottom, the way a reader would. */
+/**
+ * Scrolls a step at a time to the bottom, the way a reader would. After a Back
+ * navigation the browser may restore an earlier position partway through, so
+ * it keeps going until the page really is at its end.
+ */
 async function readToTheEnd(page: Page) {
-  const height = await page.evaluate(() => document.documentElement.scrollHeight);
   const step = (page.viewportSize()?.height ?? 800) * 0.7;
-  for (let y = 0; y < height; y += step) {
+  const atTheEnd = () =>
+    page.evaluate(
+      () => window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2,
+    );
+  for (let steps = 0; steps < 80; steps += 1) {
     await page.mouse.wheel(0, step);
     await page.waitForTimeout(120);
+    if (await atTheEnd()) return;
   }
 }
 

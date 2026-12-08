@@ -24,7 +24,7 @@ These run on every push (`tests/e2e/performance.spec.ts`). A change that breaks 
 | Third-party requests on public pages | None                                                              | None: every request goes to the site itself                               |
 | Cumulative layout shift              | ≤ 0.1 while loading and scrolling the whole page                  | 0 on home, directory, two case studies, About, Contact; phone and desktop |
 | Largest paint                        | Within 100 ms of the first paint                                  | The same frame on home, directory and a case study                        |
-| Images                               | Width and height set; served by the image optimiser; a `srcset`   | All of them                                                               |
+| Images                               | Width and height set; served by the image optimiser; a `srcset`   | All of them (skipped where the database has no uploads, as in CI)         |
 | 3D code                              | Loaded on the home page and `/universe` only                      | No other route requests it (`hero-scene.spec.ts`, `universe.spec.ts`)     |
 | Caching                              | Built files immutable for a year; pages cached and revalidated    | As stated; admin and API responses are never shared-cacheable             |
 
