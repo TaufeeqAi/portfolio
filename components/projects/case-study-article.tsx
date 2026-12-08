@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { ArrowLeft, ArrowRight, ChevronDown, CircleCheck } from "lucide-react";
 import type { Project, ProjectMedia, ProjectRef } from "@/lib/content/types";
+import { ArchitectureDiagram } from "@/components/projects/architecture-diagram";
 import { TocHighlighter } from "@/components/projects/toc-highlighter";
 import { Breadcrumb } from "@/components/ui/breadcrumb";
 import { ExternalLink } from "@/components/ui/button-link";
@@ -51,12 +52,15 @@ function buildSections(project: Project): Section[] {
       title: "Goals and constraints",
       body: <Prose text={project.goals} />,
     },
-    (project.architecture !== "" || diagrams.length > 0) && {
+    (project.architecture !== "" || diagrams.length > 0 || project.sceneConfig !== null) && {
       id: "architecture",
       toc: "Architecture",
       title: "Architecture",
       body: (
         <div className="space-y-10">
+          {project.sceneConfig ? (
+            <ArchitectureDiagram config={project.sceneConfig} title={project.title} />
+          ) : null}
           {diagrams.length > 0 ? <MediaList media={diagrams} /> : null}
           <Prose text={project.architecture} />
         </div>
@@ -101,6 +105,12 @@ function buildSections(project: Project): Section[] {
           ) : null}
         </div>
       ),
+    },
+    project.nextSteps !== "" && {
+      id: "next-steps",
+      toc: "Next steps",
+      title: "Next steps",
+      body: <Prose text={project.nextSteps} />,
     },
     links.length > 0 && {
       id: "links",

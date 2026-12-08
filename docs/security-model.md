@@ -179,13 +179,13 @@ become a way to lock the owner out.
 
 ## 7. Secrets inventory
 
-| Variable                               | Sensitivity                         | Where it lives                     | Used by                                                                       |
-| -------------------------------------- | ----------------------------------- | ---------------------------------- | ----------------------------------------------------------------------------- |
-| `NEXT_PUBLIC_SUPABASE_URL`             | Public                              | `.env.local`, Vercel               | App (browser and server)                                                      |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Public by design; RLS makes it safe | `.env.local`, Vercel               | App (browser and server)                                                      |
-| `SUPABASE_SECRET_KEY`                  | **Secret**; bypasses RLS            | `.env.local`, Vercel               | Server only, the uses listed below                                            |
-| `SUPABASE_DB_URL`                      | **Secret**; database owner          | `.env.local` only. Never on Vercel | `pnpm db:push`, `db:dump`, `admin:grant`, `admin:password`, `admin:reset-2fa` |
-| `SUPABASE_DB_CA_CERT`                  | Not secret (a file path)            | `.env.local`                       | Scripts, to verify the database's TLS certificate                             |
+| Variable                               | Sensitivity                         | Where it lives                     | Used by                                                                                      |
+| -------------------------------------- | ----------------------------------- | ---------------------------------- | -------------------------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_SUPABASE_URL`             | Public                              | `.env.local`, Vercel               | App (browser and server)                                                                     |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Public by design; RLS makes it safe | `.env.local`, Vercel               | App (browser and server)                                                                     |
+| `SUPABASE_SECRET_KEY`                  | **Secret**; bypasses RLS            | `.env.local`, Vercel               | Server only, the uses listed below                                                           |
+| `SUPABASE_DB_URL`                      | **Secret**; database owner          | `.env.local` only. Never on Vercel | `pnpm db:push`, `db:dump`, `admin:grant`, `admin:password`, `admin:reset-2fa`, `check:links` |
+| `SUPABASE_DB_CA_CERT`                  | Not secret (a file path)            | `.env.local`                       | Scripts, to verify the database's TLS certificate                                            |
 
 Local-stack keys printed by `supabase start` are fixed demo values that only work against
 `127.0.0.1`. The end-to-end test passwords in `tests/e2e/support/local-supabase.ts` exist only in
@@ -195,7 +195,9 @@ the local stack.
 
 - by the contact route (`app/api/contact/route.ts`), to call `public.submit_contact_message()` with a
   validated message, and as the HMAC key that turns a visitor's address into a rate-limit key (so
-  rotating it resets the limits); and
+  rotating it resets the limits);
+- by `pnpm media:sync`, a script the owner runs by hand and never deploys, to upload the media
+  library (`content/media`) to the `project-media` bucket and add its gallery rows; and
 - by future server-only jobs that have no user session, each added to this list with its reason.
 
 It must never be imported by a client component or prefixed `NEXT_PUBLIC_`, and it must never be

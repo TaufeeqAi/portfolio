@@ -72,6 +72,7 @@ export type EditableProject = {
   decisions: string;
   evaluation: string;
   limitations: string;
+  next_steps: string;
   lessons: string;
   tech_stack: string[];
   tags: string[];
@@ -261,6 +262,14 @@ export function ProjectForm({
           maxLength={20000}
           rows={5}
           hint={required}
+        />
+        <TextArea
+          name="next_steps"
+          label="Next steps"
+          defaultValue={project.next_steps}
+          maxLength={20000}
+          rows={4}
+          hint={`What would come next, following from the limitations: plans, not claims. ${PROSE_HINT}`}
         />
         <TextArea
           name="lessons"

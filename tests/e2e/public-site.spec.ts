@@ -144,6 +144,50 @@ test.describe("case study", () => {
     await expect(more.getByRole("link")).toHaveText([/Agent Compute Fabric/, /KoyalAI/]);
   });
 
+  test("draws the documented architecture, lists its stages, and says what comes next", async ({
+    page,
+  }) => {
+    await page.goto("/projects/agent-compute-fabric");
+    const architecture = page.locator("#architecture");
+    await expect(
+      architecture.getByRole("img", {
+        name: "Diagram of Agent Compute Fabric’s pipeline: 12 stages from Agent to Egress relay.",
+      }),
+    ).toBeVisible();
+    await architecture.getByText("The 12 stages as a list").click();
+    const stages = architecture.locator("details ol > li");
+    await expect(stages).toHaveCount(12);
+    await expect(stages.first()).toContainText("Agent");
+    await expect(stages.last()).toContainText("Egress relay");
+
+    await expect(page.locator("#decisions")).toContainText("Confinement is observed, not assumed");
+    await expect(page.locator("#next-steps")).toContainText(
+      "Run the developer platform end to end against real microVMs",
+    );
+
+    await page.goto("/projects/pdf-rag");
+    await expect(page.getByRole("link", { name: "Video walkthrough" })).toHaveAttribute(
+      "href",
+      "https://www.linkedin.com/feed/update/urn:li:activity:7335098599212494848/",
+    );
+  });
+
+  test("every case-study image has alt text and loads", async ({ page }) => {
+    for (const slug of ["pdf-rag", "iris"]) {
+      await page.goto(`/projects/${slug}`);
+      const images = page.locator("main img:not([aria-hidden='true'])");
+      for (const image of await images.all()) {
+        await image.scrollIntoViewIfNeeded();
+        await expect(image).toHaveAttribute("alt", /\S/);
+        await expect
+          .poll(() => image.evaluate((element: HTMLImageElement) => element.naturalWidth), {
+            message: `${slug}: ${await image.getAttribute("alt")}`,
+          })
+          .toBeGreaterThan(0);
+      }
+    }
+  });
+
   test("unknown, draft and placeholder slugs are real 404s that aren't indexed", async ({
     page,
   }) => {
@@ -182,6 +226,10 @@ test.describe("other pages", () => {
     await expect(page.getByRole("button", { name: "Send message" })).toBeVisible();
     const direct = page.getByRole("region", { name: "Or reach me directly" });
     await expect(direct.getByRole("link", { name: /GitHub/ }).first()).toBeVisible();
+    await expect(direct.getByRole("link", { name: /LinkedIn/ }).first()).toHaveAttribute(
+      "href",
+      "https://www.linkedin.com/in/taufeeq-ahmed-gen-ai",
+    );
   });
 
   test("hidden experience and unmatched URLs are 404s", async ({ page }) => {

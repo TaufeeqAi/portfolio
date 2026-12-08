@@ -56,9 +56,15 @@ insert into public.social_links (label, url, icon_key, sort_order)
 select v.label, v.url, v.icon_key, v.sort_order
 from (values
   ('GitHub', 'https://github.com/TaufeeqAi', 'github', 1),
-  ('LinkedIn', 'https://www.linkedin.com/in/taufeeq-ahmed', 'linkedin', 2)
+  ('LinkedIn', 'https://www.linkedin.com/in/taufeeq-ahmed-gen-ai', 'linkedin', 2)
 ) as v (label, url, icon_key, sort_order)
 where not exists (select 1 from public.social_links s where s.icon_key = v.icon_key);
+
+-- Correction: an earlier version of this seed linked a different person's LinkedIn
+-- profile. Only that exact URL is replaced, so a link edited in the admin stays.
+update public.social_links
+set url = 'https://www.linkedin.com/in/taufeeq-ahmed-gen-ai'
+where url = 'https://www.linkedin.com/in/taufeeq-ahmed';
 
 insert into public.education (institution, qualification, field, location, start_date, end_date, details, sort_order)
 select
@@ -272,6 +278,64 @@ on conflict (slug) do update set
     when public.projects.limitations = '' then excluded.limitations else public.projects.limitations
   end,
   evidence_point = coalesce(public.projects.evidence_point, excluded.evidence_point);
+
+-- ---------------------------------------------------------------------------
+-- Next steps, key decisions and demo videos. Each fills only an empty field, so
+-- text edited in the admin portal is never overwritten. Next steps follow from
+-- each case study's stated limitations; they are plans, not claims.
+-- ---------------------------------------------------------------------------
+update public.projects
+set next_steps = $t$- Run the developer platform end to end against real microVMs, not only the in-memory host.
+- Get the ci workflow green, so the test suites can be cited as passing.
+- Repeat the black-box isolation run on bare-metal KVM and commit its logs.
+- Add the LICENSE file the package manifests already name, then publish the SDKs.
+- Measure cold-start time before deciding whether a warm pool is worth building.$t$
+where slug = 'agent-compute-fabric' and next_steps = '';
+
+-- Agent Compute Fabric's decisions, from the repository's decision log (docs/DECISIONS.md).
+update public.projects
+set decisions = $t$Confinement is observed, not assumed (ADR-013). After launch, and before the microVM is configured, the host agent reads the VMM's state back from /proc and ends it on any mismatch; sandboxes held by a long operation are checked again on an interval. A wrong flag or a kernel difference would otherwise leave a control silently missing. The cost is a recheck interval that bounds how long a lost control can go unnoticed, and the host validates that interval at start-up.
+
+The journal is a narrow file of its own rather than an embedded database (ADR-007). Admission needs an atomic check-and-append with one writer and crash behaviour that can be tested exhaustively, and an embedded database would be a large dependency inside a root process. The trade-off is that the whole state lives in memory, which suits one host's sandboxes.
+
+Recovery never continues an interrupted grant (ADR-011). Continuing would need the authority, secrets and deadline of a request made to an earlier run of the host, so a pure decision table undoes the operation instead, and anything uncertain is quarantined. An interrupted create is lost work, but recovery creates no privilege and needs no secret.
+
+Allowlisted networking fails closed (ADR-015). Each sandbox has its own network namespace with no route, and guest traffic is redirected to a relay that runs without host privilege: if the relay dies or the filter is flushed, nothing carries a packet. The accepted limit is that a TLS server name is the guest's claim, so two sites behind one allowlisted address can both be reached.
+
+Clients never enforce (ADR-001). Every allow and deny decision happens in the Rust host; the Python client only builds requests and renders answers, so a client bug cannot widen authority. The cost is two toolchains and a schema step between them.$t$
+where slug = 'agent-compute-fabric' and decisions = '';
+
+update public.projects
+set next_steps = $t$- Record full runs of the voice-pipeline and safety test suites and publish the results, so test counts can be quoted.
+- Replace the evaluation API's placeholder scores with results from recorded runs.
+- Re-enable the LiveKit worker in Docker Compose and test calls end to end.
+- Benchmark each stage's latency with a committed script before quoting any timing.$t$
+where slug = 'emma' and next_steps = '';
+
+update public.projects
+set next_steps = $t$- Get the CI workflows passing again.
+- Improve answer quality until the RAGAS runs meet their thresholds.
+- Implement the transfer to a human over SIP, where escalation currently stops.
+- Test calls on real telephony with a real SIP number.
+- Extend tracing and cost counters beyond the WebSocket path, and enforce per-tenant budgets.$t$
+where slug = 'koyalai' and next_steps = '';
+
+update public.projects
+set next_steps = $t$- Bring the Kubernetes manifests up to version 3, with working in-cluster URLs from the agent to the MCP servers.
+- Evaluate agent behaviour: whether the agent picks the right tool and uses its result correctly.
+- Harden agent-to-agent delegation through the marketplace server, which is still experimental.$t$
+where slug = 'iris' and next_steps = '';
+
+update public.projects
+set next_steps = $t$- Build a labelled question set and measure retrieval with a committed evaluation script before quoting any quality number.
+- De-duplicate retrieved passages: in the demo recording, one passage fills several of the top results.
+- Add a verification step that checks each answer against the passages it cites.$t$
+where slug = 'pdf-rag' and next_steps = '';
+
+-- The demo video the owner published with the project (LinkedIn post, June 2025).
+update public.projects
+set video_url = 'https://www.linkedin.com/feed/update/urn:li:activity:7335098599212494848/'
+where slug = 'pdf-rag' and video_url is null;
 
 -- ---------------------------------------------------------------------------
 -- Systems Universe pipelines (docs/universe.md). Each stage restates the case

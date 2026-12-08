@@ -58,6 +58,7 @@ export type Project = ProjectSummary & {
   decisions: string;
   evaluation: string;
   limitations: string;
+  nextSteps: string;
   lessons: string;
   videoUrl: string | null;
   updatedAt: string;

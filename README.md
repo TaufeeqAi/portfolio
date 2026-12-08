@@ -60,31 +60,43 @@ Everything public is edited at `/admin`; no code changes or redeploys:
 Saving refreshes the affected public pages straight away (cache tags). Images and the résumé upload
 directly to Supabase Storage; a file a page still uses can't be deleted.
 
+**Starter content.** `supabase/seed.sql` holds the drafted case studies, their pipelines, next steps
+and links. It only fills empty fields, or corrects a value it seeded earlier while that value is
+still unchanged, and never changes a project's status. That makes it safe to apply to the hosted
+project with `pnpm db:push --include-seed`: text edited in the admin stays as it is.
+
+**Media library.** Screenshots that belong to the portfolio itself live in `content/media`, listed in
+`content/media/manifest.mts` with their alt text, caption and source. Every image must be genuine
+and traceable. `pnpm media:sync` uploads new ones; media added in the admin are separate and never
+touched.
+
 ## Scripts
 
-| Script                         | Purpose                                                                                                                                                       |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm dev`                     | Development server                                                                                                                                            |
-| `pnpm dev:local`               | Development server against the local Supabase stack (`pnpm db:start` first)                                                                                   |
-| `pnpm build` / `pnpm start`    | Production build / serve                                                                                                                                      |
-| `pnpm typecheck`               | Generate route types, then `tsc --noEmit`                                                                                                                     |
-| `pnpm lint`                    | ESLint (Next core-web-vitals + TypeScript)                                                                                                                    |
-| `pnpm format` / `format:check` | Prettier (with Tailwind class sorting)                                                                                                                        |
-| `pnpm test`                    | Vitest unit/integration tests                                                                                                                                 |
-| `pnpm test:e2e`                | Playwright (first run: `pnpm exec playwright install chromium`)                                                                                               |
-| `pnpm check`                   | Typecheck, lint, unit tests and build                                                                                                                         |
-| `pnpm verify`                  | Everything, in order: the checks above, local database tests, browser tests, build, then the hosted-project probe. Needs Docker. Run before pushing to `main` |
-| `pnpm db:start` / `db:stop`    | Start or stop the local Supabase stack                                                                                                                        |
-| `pnpm db:reset`                | Rebuild the local database from migrations and the seed                                                                                                       |
-| `pnpm db:test`                 | pgTAP tests: RLS, content rules, storage (local stack)                                                                                                        |
-| `pnpm db:lint`                 | Schema linter for `public` and `private`                                                                                                                      |
-| `pnpm db:types`                | Regenerate `lib/supabase/database.types.ts` from the local schema                                                                                             |
-| `pnpm db:push`                 | Apply pending migrations to the hosted project (`--dry-run` first)                                                                                            |
-| `pnpm db:dump`                 | Back up the hosted database to `backups/` (gitignored)                                                                                                        |
-| `pnpm admin:grant`             | List, grant or revoke admin access (`--local` for the local stack)                                                                                            |
-| `pnpm admin:password`          | Set a new password at a hidden prompt and sign out every session (`--local` also creates the account if it's missing)                                         |
-| `pnpm admin:reset-2fa`         | Remove an account's authenticator and sign out every session, after a lost phone (`--local` for the local stack)                                              |
-| `pnpm check:hosted`            | Probe the hosted project with the publishable key only                                                                                                        |
+| Script                         | Purpose                                                                                                                                                             |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm dev`                     | Development server                                                                                                                                                  |
+| `pnpm dev:local`               | Development server against the local Supabase stack (`pnpm db:start` first)                                                                                         |
+| `pnpm build` / `pnpm start`    | Production build / serve                                                                                                                                            |
+| `pnpm typecheck`               | Generate route types, then `tsc --noEmit`                                                                                                                           |
+| `pnpm lint`                    | ESLint (Next core-web-vitals + TypeScript)                                                                                                                          |
+| `pnpm format` / `format:check` | Prettier (with Tailwind class sorting)                                                                                                                              |
+| `pnpm test`                    | Vitest unit/integration tests                                                                                                                                       |
+| `pnpm test:e2e`                | Playwright (first run: `pnpm exec playwright install chromium`)                                                                                                     |
+| `pnpm check`                   | Typecheck, lint, unit tests and build                                                                                                                               |
+| `pnpm verify`                  | Everything, in order: the checks above, local database tests, browser tests, build, then the hosted-project probe. Needs Docker. Run before pushing to `main`       |
+| `pnpm db:start` / `db:stop`    | Start or stop the local Supabase stack                                                                                                                              |
+| `pnpm db:reset`                | Rebuild the local database from migrations and the seed                                                                                                             |
+| `pnpm db:test`                 | pgTAP tests: RLS, content rules, storage (local stack)                                                                                                              |
+| `pnpm db:lint`                 | Schema linter for `public` and `private`                                                                                                                            |
+| `pnpm db:types`                | Regenerate `lib/supabase/database.types.ts` from the local schema                                                                                                   |
+| `pnpm db:push`                 | Apply pending migrations to the hosted project (`--dry-run` first)                                                                                                  |
+| `pnpm db:dump`                 | Back up the hosted database to `backups/` (gitignored)                                                                                                              |
+| `pnpm admin:grant`             | List, grant or revoke admin access (`--local` for the local stack)                                                                                                  |
+| `pnpm admin:password`          | Set a new password at a hidden prompt and sign out every session (`--local` also creates the account if it's missing)                                               |
+| `pnpm admin:reset-2fa`         | Remove an account's authenticator and sign out every session, after a lost phone (`--local` for the local stack)                                                    |
+| `pnpm check:hosted`            | Probe the hosted project with the publishable key only                                                                                                              |
+| `pnpm check:links`             | Check every project's outbound links (drafts too) and gallery images: repositories public and yours, LinkedIn posts by your profile (`--local` for the local stack) |
+| `pnpm media:sync`              | Upload the media library in `content/media` to the project galleries; skips what is already there (`--dry-run` first, `--local` for the local stack)                |
 
 **End-to-end tests** build the app on port 3100. They need the local stack: the build runs against
 it, and global setup adds throwaway accounts (an admin per admin spec, each with its own
@@ -164,6 +176,7 @@ app/admin/         sign-in, the two-step code prompt, and the CMS under (portal)
 components/        layout, home, projects, content, ui, admin, universe, three (shared 3D helpers)
 lib/               site config, content (queries, mappers, slug gate), admin (validation, uploads, inbox), contact (form schema, route checks), universe (pipeline schema, layout, tiers), seo, supabase, utils
 supabase/          config, migrations (schema, RLS, storage), seed, pgTAP tests
+content/media/     the media library: screenshots with their alt text, captions and sources
 scripts/           database and admin scripts (run with Node's built-in TypeScript support)
 tests/             unit, integration, e2e
 docs/              plan, design spec, information architecture, security model, hero scene, universe, motion and contact form notes
@@ -173,6 +186,8 @@ docs/              plan, design spec, information architecture, security model, 
 
 Every public claim must trace to the claims ledger (an internal evidence audit kept outside the public repo). No performance
 or quality metrics are published without a committed, reproducible evaluation (decision D9).
+Screenshots must be genuine and record where they came from, and a case study's next steps follow
+from its stated limitations: they are plans, not claims.
 
 ## Deployment
 

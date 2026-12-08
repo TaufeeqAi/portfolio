@@ -295,6 +295,7 @@ export type Database = {
           id: string;
           lessons: string;
           limitations: string;
+          next_steps: string;
           ownership: string;
           problem: string;
           published_at: string | null;
@@ -328,6 +329,7 @@ export type Database = {
           id?: string;
           lessons?: string;
           limitations?: string;
+          next_steps?: string;
           ownership?: string;
           problem?: string;
           published_at?: string | null;
@@ -361,6 +363,7 @@ export type Database = {
           id?: string;
           lessons?: string;
           limitations?: string;
+          next_steps?: string;
           ownership?: string;
           problem?: string;
           published_at?: string | null;

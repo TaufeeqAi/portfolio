@@ -40,7 +40,7 @@ export const PROJECT_SUMMARY_COLUMNS =
 export const UNIVERSE_COLUMNS = `${PROJECT_SUMMARY_COLUMNS}, scene_config` as const;
 
 export const PROJECT_COLUMNS =
-  `${PROJECT_SUMMARY_COLUMNS}, ownership, problem, goals, architecture, workflow, decisions, evaluation, limitations, lessons, video_url, updated_at, scene_config, project_media (id, storage_path, media_type, alt_text, caption, width, height, sort_order)` as const;
+  `${PROJECT_SUMMARY_COLUMNS}, ownership, problem, goals, architecture, workflow, decisions, evaluation, limitations, next_steps, lessons, video_url, updated_at, scene_config, project_media (id, storage_path, media_type, alt_text, caption, width, height, sort_order)` as const;
 
 type ProjectSummaryRow = Pick<
   Tables<"projects">,
@@ -79,6 +79,7 @@ type ProjectRow = ProjectSummaryRow &
     | "decisions"
     | "evaluation"
     | "limitations"
+    | "next_steps"
     | "lessons"
     | "video_url"
     | "updated_at"
@@ -144,6 +145,7 @@ export function toProject(row: ProjectRow, supabaseUrl: string): Project {
     decisions: row.decisions,
     evaluation: row.evaluation,
     limitations: row.limitations,
+    nextSteps: row.next_steps,
     lessons: row.lessons,
     videoUrl: row.video_url,
     updatedAt: row.updated_at,

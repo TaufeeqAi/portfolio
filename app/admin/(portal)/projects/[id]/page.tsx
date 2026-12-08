@@ -26,7 +26,7 @@ import { updateProject, updateSceneConfig } from "../actions";
 export const metadata: Metadata = { title: "Edit project" };
 
 const EDITOR_COLUMNS =
-  "id, slug, status, title, category, tagline, summary, ownership, problem, goals, architecture, workflow, decisions, evaluation, limitations, lessons, tech_stack, tags, capability_groups, featured, repo_url, demo_url, video_url, evidence_point, cover_path, cover_alt, scene_config, updated_at, published_at, project_media (id, storage_path, media_type, alt_text, caption, sort_order), project_skills (skill_id)" as const;
+  "id, slug, status, title, category, tagline, summary, ownership, problem, goals, architecture, workflow, decisions, evaluation, limitations, next_steps, lessons, tech_stack, tags, capability_groups, featured, repo_url, demo_url, video_url, evidence_point, cover_path, cover_alt, scene_config, updated_at, published_at, project_media (id, storage_path, media_type, alt_text, caption, sort_order), project_skills (skill_id)" as const;
 
 export default function EditProjectPage({ params }: PageProps<"/admin/projects/[id]">) {
   return (
@@ -93,6 +93,7 @@ async function Editor({ params }: { params: PageProps<"/admin/projects/[id]">["p
         project.decisions,
         project.evaluation,
         project.limitations,
+        project.next_steps,
         project.lessons,
         project.tech_stack,
         project.tags,
