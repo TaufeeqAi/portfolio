@@ -54,6 +54,17 @@ check(
     : `${projects.data?.length ?? 0} visible, ${nonPublished.length} non-published`,
 );
 
+// The Systems Universe reads each published project's pipeline (column added for /universe).
+const scenes = await supabase.from("projects").select("slug, scene_config");
+check(
+  "anon can read published 3D architectures",
+  !scenes.error,
+  scenes.error?.code === "42703"
+    ? "scene_config is missing: push the migrations (pnpm db:push)"
+    : (scenes.error?.message ??
+        `${(scenes.data ?? []).filter((row) => row.scene_config !== null).length} with a pipeline`),
+);
+
 const profile = await supabase.from("profile").select("name");
 check(
   "anon can read the profile",

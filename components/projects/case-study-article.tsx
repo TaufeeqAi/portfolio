@@ -146,10 +146,13 @@ export function CaseStudyArticle({
   project,
   previous,
   next,
+  universe = false,
 }: {
   project: Project;
   previous?: ProjectRef;
   next?: ProjectRef;
+  /** Link to this project's pipeline in the Systems Universe (switched on, and the project has one). */
+  universe?: boolean;
 }) {
   const sections = buildSections(project);
 
@@ -168,6 +171,16 @@ export function CaseStudyArticle({
             {project.repoUrl ? <ExternalLink href={project.repoUrl}>GitHub</ExternalLink> : null}
             {project.demoUrl ? <ExternalLink href={project.demoUrl}>Demo</ExternalLink> : null}
             {project.videoUrl ? <ExternalLink href={project.videoUrl}>Video</ExternalLink> : null}
+            {universe ? (
+              <Link
+                href={`/universe?project=${project.slug}`}
+                prefetch={false}
+                className="text-accent hover:text-focus inline-flex min-h-11 items-center gap-1.5 font-medium transition-colors duration-[var(--motion-quick)]"
+              >
+                Explore this architecture in 3D
+                <ArrowRight aria-hidden="true" className="size-4" />
+              </Link>
+            ) : null}
           </div>
           <TagList tags={project.techStack} label="Technologies" className="mt-8" />
           {project.evidencePoint ? (

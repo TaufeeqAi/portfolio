@@ -273,6 +273,59 @@ on conflict (slug) do update set
   end,
   evidence_point = coalesce(public.projects.evidence_point, excluded.evidence_point);
 
+-- ---------------------------------------------------------------------------
+-- Systems Universe pipelines (docs/universe.md). Each stage restates the case
+-- study above and its ledger claims; no metrics (D9). Fills only a missing
+-- config, so one edited in the admin is never overwritten.
+-- ---------------------------------------------------------------------------
+-- EMMA (claims emma-02 … emma-05)
+update public.projects
+set scene_config = $scene$
+{
+  "version": 1,
+  "metaphor": "acoustic-rings",
+  "accent": "teal",
+  "layout": "linear",
+  "stages": [
+    { "id": "caller-audio", "label": "Caller audio", "kind": "input",
+      "description": "The caller's speech arrives as a real-time audio stream." },
+    { "id": "voice-activity", "label": "Voice activity detection", "kind": "process",
+      "description": "webrtcvad detects when the caller is speaking, so they can interrupt the reply (barge-in)." },
+    { "id": "speech-to-text", "label": "Speech to text", "kind": "model",
+      "description": "Whisper Large-v3, via the Groq API, transcribes what the caller said." },
+    { "id": "emergency-detector", "label": "Emergency detector", "kind": "gate",
+      "description": "The LangGraph agent's entry node. Three layers, deterministic keyword and phrase checks plus semantic similarity, run before any LLM call." },
+    { "id": "escalation", "label": "Escalation", "kind": "output",
+      "description": "A call flagged as urgent is escalated here, before any LLM call is made." },
+    { "id": "retrieval", "label": "Tenant-isolated retrieval", "kind": "store",
+      "description": "Searches only the calling surgery's documents in Qdrant, chunked by section and embedded with MiniLM." },
+    { "id": "rerank", "label": "Cross-encoder rerank", "kind": "model",
+      "description": "A cross-encoder (bge-reranker-v2-m3) reorders the retrieved candidates." },
+    { "id": "answer-drafting", "label": "Answer drafting", "kind": "model",
+      "description": "An LLM drafts the reply from the retrieved context." },
+    { "id": "verification", "label": "Verification", "kind": "model",
+      "description": "A second LLM call checks the draft against the retrieved context and may rewrite it. It is an LLM self-check, not a guarantee of faithfulness." },
+    { "id": "text-to-speech", "label": "Text to speech", "kind": "model",
+      "description": "Kokoro TTS speaks the reply." },
+    { "id": "spoken-reply", "label": "Spoken reply", "kind": "output",
+      "description": "The reply streams back to the caller, who can interrupt it at any point." }
+  ],
+  "edges": [
+    { "from": "caller-audio", "to": "voice-activity" },
+    { "from": "voice-activity", "to": "speech-to-text" },
+    { "from": "speech-to-text", "to": "emergency-detector" },
+    { "from": "emergency-detector", "to": "escalation", "variant": "alert" },
+    { "from": "emergency-detector", "to": "retrieval" },
+    { "from": "retrieval", "to": "rerank" },
+    { "from": "rerank", "to": "answer-drafting" },
+    { "from": "answer-drafting", "to": "verification" },
+    { "from": "verification", "to": "text-to-speech" },
+    { "from": "text-to-speech", "to": "spoken-reply" }
+  ]
+}
+$scene$::jsonb
+where slug = 'emma' and scene_config is null;
+
 -- Which case study demonstrates which tool (rendered on the homepage and /about).
 insert into public.project_skills (project_id, skill_id)
 select p.id, s.id

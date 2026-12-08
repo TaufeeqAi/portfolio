@@ -6,7 +6,7 @@ Planning documents live in [`docs/`](docs/) — start with the [master implement
 ## Stack
 
 Next.js 16 (App Router, Cache Components) · React 19 · TypeScript (strict) · Tailwind CSS 4 ·
-React Three Fiber + Drei · GSAP · Supabase (Postgres, Auth, Storage) · Zod ·
+React Three Fiber + postprocessing · GSAP · Supabase (Postgres, Auth, Storage) · Zod ·
 Vitest + Testing Library · Playwright · Vercel.
 
 > **Next.js 16 notes for contributors:** Middleware is now `proxy.ts`; error boundaries receive
@@ -45,16 +45,16 @@ local stack) removes it, which turns two-step sign-in off until you turn it on a
 
 Everything public is edited at `/admin`; no code changes or redeploys:
 
-| Section      | What it edits                                                                                              |
-| ------------ | ---------------------------------------------------------------------------------------------------------- |
-| Projects     | Case studies: draft, private preview, publish checklist, publish/unpublish, archive, delete, order         |
-| Profile      | Name, headline, bio, contact email, interests, photo, résumé PDF                                           |
-| Experience   | Roles (draft/published/archived). The page appears once switched on in Settings and a role is live         |
-| Education    | Qualifications, shown on About and the résumé                                                              |
-| Skills       | Focus groups and their tools; link tools to case studies in each project's editor                          |
-| Social links | Footer, Contact and résumé links                                                                           |
-| Media        | Every uploaded file and where it's used; unused files can be deleted                                       |
-| Settings     | Homepage introduction, the Experience page switch, search description, Contact page text, two-step sign-in |
+| Section      | What it edits                                                                                                                     |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| Projects     | Case studies: draft, private preview, publish checklist, publish/unpublish, archive, delete, order, 3D architecture               |
+| Profile      | Name, headline, bio, contact email, interests, photo, résumé PDF                                                                  |
+| Experience   | Roles (draft/published/archived). The page appears once switched on in Settings and a role is live                                |
+| Education    | Qualifications, shown on About and the résumé                                                                                     |
+| Skills       | Focus groups and their tools; link tools to case studies in each project's editor                                                 |
+| Social links | Footer, Contact and résumé links                                                                                                  |
+| Media        | Every uploaded file and where it's used; unused files can be deleted                                                              |
+| Settings     | Homepage introduction, the Experience page and Systems Universe switches, search description, Contact page text, two-step sign-in |
 
 Saving refreshes the affected public pages straight away (cache tags). Images and the résumé upload
 directly to Supabase Storage; a file a page still uses can't be deleted.
@@ -88,7 +88,7 @@ directly to Supabase Storage; a file a page still uses can't be deleted.
 **End-to-end tests** build the app on port 3100. They need the local stack: the build runs against
 it, and global setup adds throwaway accounts (an admin per admin spec, each with its own
 authenticator, and a non-admin) and a draft project. Content the CMS tests create is named "E2E …"
-and removed again, and the Experience switch is put back as it was. Without the stack, every test
+and removed again, and the Experience and Systems Universe switches are put back as they were. Without the stack, every test
 that needs it is skipped. This overwrites `.next`, so run `pnpm build` again before `pnpm start`.
 
 ## The 3D hero
@@ -99,6 +99,19 @@ enough room load the React Three Fiber scene, which fades in over it. Phones of 
 Save-Data, low-memory devices and software renderers keep the static version, and so do the
 end-to-end tests unless a test asks for the scene. How it loads, its tiers, its rendering budget and
 its tests are in [the hero scene notes](docs/hero-scene.md).
+
+## The Systems Universe
+
+`/universe` is an opt-in, full-screen view: the systems as a constellation, each one unfolding into
+its documented pipeline, with a side panel that lists every system and stage. The panel and static
+diagrams are the complete experience without JavaScript or WebGL, and deep links like
+`/universe?project=emma&stage=rerank` render on the server. Capable devices add a 3D scene in one
+of two tiers, which steps down on slow hardware and falls back to the diagrams if the graphics fail.
+A project's pipeline is edited as JSON in its editor's "3D architecture" section, checked as you
+type, and previewed privately at `/admin/projects/<id>/universe`. The links to it (hero, footer,
+case studies) appear once "Link to the Systems Universe" is on in Settings; until then the page
+works for anyone with the URL but isn't indexed. Details, budgets and EMMA's stage-by-stage sources
+are in [the universe notes](docs/universe.md).
 
 ## Content and builds
 
@@ -124,13 +137,14 @@ the [security model](docs/security-model.md).
 
 ```text
 app/(public)/      public routes (home, work, case studies, about, experience, résumé, contact, privacy)
+app/(immersive)/   the full-screen Systems Universe (/universe)
 app/admin/         sign-in, the two-step code prompt, and the CMS under (portal)/
-components/        layout, home, projects, content, ui, admin
-lib/               site config, content (queries, mappers, slug gate), admin (validation, uploads), seo, supabase, utils
+components/        layout, home, projects, content, ui, admin, universe, three (shared 3D helpers)
+lib/               site config, content (queries, mappers, slug gate), admin (validation, uploads), universe (pipeline schema, layout, tiers), seo, supabase, utils
 supabase/          config, migrations (schema, RLS, storage), seed, pgTAP tests
 scripts/           database and admin scripts (run with Node's built-in TypeScript support)
 tests/             unit, integration, e2e
-docs/              plan, design spec, information architecture, security model, hero scene notes
+docs/              plan, design spec, information architecture, security model, hero scene and universe notes
 ```
 
 ## Content rules

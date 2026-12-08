@@ -1,5 +1,6 @@
 import type { Tables } from "@/lib/supabase/database.types";
 import { publicStorageUrl } from "@/lib/storage";
+import { readSceneConfig } from "@/lib/universe/schema";
 import {
   CAPABILITY_GROUPS,
   type CapabilityGroup,
@@ -12,6 +13,7 @@ import {
   type ProjectRef,
   type ProjectSummary,
   type SocialLink,
+  type UniverseProject,
 } from "./types";
 
 /**
@@ -35,8 +37,10 @@ export const EXPERIENCE_COLUMNS =
 export const PROJECT_SUMMARY_COLUMNS =
   "id, slug, title, category, tagline, summary, featured, sort_order, tech_stack, tags, capability_groups, cover_path, cover_alt, repo_url, demo_url, evidence_point, published_at" as const;
 
+export const UNIVERSE_COLUMNS = `${PROJECT_SUMMARY_COLUMNS}, scene_config` as const;
+
 export const PROJECT_COLUMNS =
-  `${PROJECT_SUMMARY_COLUMNS}, ownership, problem, goals, architecture, workflow, decisions, evaluation, limitations, lessons, video_url, updated_at, project_media (id, storage_path, media_type, alt_text, caption, width, height, sort_order)` as const;
+  `${PROJECT_SUMMARY_COLUMNS}, ownership, problem, goals, architecture, workflow, decisions, evaluation, limitations, lessons, video_url, updated_at, scene_config, project_media (id, storage_path, media_type, alt_text, caption, width, height, sort_order)` as const;
 
 type ProjectSummaryRow = Pick<
   Tables<"projects">,
@@ -78,6 +82,7 @@ type ProjectRow = ProjectSummaryRow &
     | "lessons"
     | "video_url"
     | "updated_at"
+    | "scene_config"
   > & { project_media: ProjectMediaRow[] };
 
 function isCapabilityGroup(value: string): value is CapabilityGroup {
@@ -143,7 +148,16 @@ export function toProject(row: ProjectRow, supabaseUrl: string): Project {
     videoUrl: row.video_url,
     updatedAt: row.updated_at,
     media,
+    sceneConfig: readSceneConfig(row.scene_config),
   };
+}
+
+/** An invalid stored config reads as none, so one bad row can't break /universe. */
+export function toUniverseProject(
+  row: ProjectSummaryRow & Pick<Tables<"projects">, "scene_config">,
+  supabaseUrl: string,
+): UniverseProject {
+  return { ...toProjectSummary(row, supabaseUrl), sceneConfig: readSceneConfig(row.scene_config) };
 }
 
 type ProfileRow = Pick<

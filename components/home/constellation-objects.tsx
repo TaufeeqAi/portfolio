@@ -105,7 +105,7 @@ const COLOR = {
 let glow: CanvasTexture | null = null;
 
 /** A soft round sprite, drawn once, for the core's glow, the pulses and the particles. */
-function glowTexture() {
+export function glowTexture() {
   if (glow) return glow;
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 64;

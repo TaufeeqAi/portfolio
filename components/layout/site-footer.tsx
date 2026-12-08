@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
-import { getSocialLinks } from "@/lib/content/queries";
+import { getSiteSettings, getSocialLinks } from "@/lib/content/queries";
 import { site } from "@/lib/site";
 import { Container } from "@/components/ui/container";
 
 export async function SiteFooter() {
-  const links = await getSocialLinks();
+  const [links, settings] = await Promise.all([getSocialLinks(), getSiteSettings()]);
   return (
     <footer className="border-border border-t">
       <Container className="text-text-subtle flex flex-col gap-6 py-10 text-sm sm:flex-row sm:items-center sm:justify-between">
@@ -29,6 +29,18 @@ export async function SiteFooter() {
                 Résumé
               </Link>
             </li>
+            {settings.sections.universe ? (
+              <li>
+                {/* Opt-in and heavy: never prefetched from the pages that link to it. */}
+                <Link
+                  href="/universe"
+                  prefetch={false}
+                  className="hover:text-text inline-flex min-h-11 items-center"
+                >
+                  Systems Universe
+                </Link>
+              </li>
+            ) : null}
             <li>
               <Link href="/privacy" className="hover:text-text inline-flex min-h-11 items-center">
                 Privacy

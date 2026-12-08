@@ -117,6 +117,12 @@ async function SettingsEditor() {
                   : "It stays hidden, with no navigation link, until at least one role is published."
               }
             />
+            <CheckboxField
+              name="universe"
+              label="Link to the Systems Universe"
+              defaultChecked={settings.sections.universe}
+              hint="Adds the 3D exploration to the homepage, the footer, the sitemap and each case study with a 3D architecture. It's never in the main navigation. While this is off, /universe still works for anyone with the link but isn't indexed."
+            />
             <div>
               <SubmitButton>Save pages</SubmitButton>
             </div>

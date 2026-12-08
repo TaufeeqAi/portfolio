@@ -1,3 +1,5 @@
+import type { SceneConfig } from "@/lib/universe/types";
+
 /**
  * Public content as the pages use it: camelCase, published rows only, storage
  * paths already resolved to URLs. Rows are mapped in lib/content/mappers.ts.
@@ -60,7 +62,12 @@ export type Project = ProjectSummary & {
   videoUrl: string | null;
   updatedAt: string;
   media: ProjectMedia[];
+  /** The project's pipeline for /universe; null when it has no 3D architecture. */
+  sceneConfig: SceneConfig | null;
 };
+
+/** A project as the Systems Universe needs it: the summary plus its pipeline, if any. */
+export type UniverseProject = ProjectSummary & { sceneConfig: SceneConfig | null };
 
 export type Profile = {
   name: string;

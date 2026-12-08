@@ -8,6 +8,7 @@ import { CaseStudyArticle } from "@/components/projects/case-study-article";
 import { idSchema } from "@/lib/admin/schemas";
 import { requireAdmin } from "@/lib/auth/admin";
 import { PROJECT_COLUMNS, toProject } from "@/lib/content/mappers";
+import { getSiteSettings } from "@/lib/content/queries";
 import { getSupabasePublicEnv } from "@/lib/supabase/env";
 
 export const metadata: Metadata = { title: "Preview" };
@@ -42,11 +43,10 @@ async function Preview({
   const { supabase } = await requireAdmin();
   if (!idSchema.safeParse(id).success) notFound();
 
-  const { data, error } = await supabase
-    .from("projects")
-    .select(`${PROJECT_COLUMNS}, status`)
-    .eq("id", id)
-    .maybeSingle();
+  const [{ data, error }, settings] = await Promise.all([
+    supabase.from("projects").select(`${PROJECT_COLUMNS}, status`).eq("id", id).maybeSingle(),
+    getSiteSettings(),
+  ]);
   if (error) throw new Error("The preview could not be loaded. Reload to try again.");
   if (!data) notFound();
   const project = toProject(data, getSupabasePublicEnv().url);
@@ -73,7 +73,10 @@ async function Preview({
           Back to the editor
         </GuardedLink>
       </div>
-      <CaseStudyArticle project={project} />
+      <CaseStudyArticle
+        project={project}
+        universe={settings.sections.universe && project.sceneConfig !== null}
+      />
     </>
   );
 }

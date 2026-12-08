@@ -35,8 +35,13 @@ const service = () =>
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
-/** Admin pages stay mounted while hidden (Activity), so only visible fields count. */
-const field = (label: string) => page.getByLabel(label).filter({ visible: true });
+/**
+ * Admin pages stay mounted while hidden (Activity), so only visible fields count.
+ * Labels match in part (required ones end in "(required)"); `exact` for a label
+ * that's also part of another, like "Architecture" and "3D architecture".
+ */
+const field = (label: string, exact = false) =>
+  page.getByLabel(label, { exact }).filter({ visible: true });
 // The newest toast: an earlier one with the same text may still be on screen.
 const toast = (text: string) =>
   page.getByText(text, { exact: true }).filter({ visible: true }).last();
@@ -104,6 +109,7 @@ test.afterAll(async () => {
   // Safety net for a failed run; the tests clean up through the UI themselves.
   const db = service();
   await db.from("projects").delete().like("slug", `e2e-cms-project-${RUN}%`);
+  await db.from("projects").delete().like("slug", `e2e-universe-${RUN}%`);
   await db.from("education").delete().like("qualification", `E2E Qualification ${RUN}%`);
   await db.from("skill_categories").delete().like("name", `E2E Group ${RUN}%`);
   await db.from("experience").delete().like("role_title", `E2E Role ${RUN}%`);
@@ -145,7 +151,7 @@ test("a project goes from draft to published, live edits, and back", async ({ re
   await field("Tagline").fill(`First tagline ${RUN}`);
   await field("Summary").fill("An end-to-end test project.");
   await field("Problem and context").fill("Checking the CMS works.");
-  await field("Architecture").fill("A browser, the app and the database.");
+  await field("Architecture", true).fill("A browser, the app and the database.");
   await field("Evaluation and evidence").fill("Not formally evaluated yet.");
   await field("Limitations").fill("Exists only during the test run.");
   await field("Add to Technologies").fill("Playwright");
@@ -154,7 +160,7 @@ test("a project goes from draft to published, live edits, and back", async ({ re
   await expect(toast("Draft saved.")).toBeVisible();
 
   // Private preview renders the case study for the admin only.
-  await page.getByRole("link", { name: "Preview" }).click();
+  await page.getByRole("link", { name: "Preview", exact: true }).click();
   await expect(page).toHaveURL(`${editorUrl}/preview`);
   await expect(page.getByRole("heading", { level: 1, name: PROJECT })).toBeVisible();
   await expect(page.getByText(`First tagline ${RUN}`).first()).toBeVisible();
@@ -392,6 +398,140 @@ test("links, page text and the résumé PDF reach the public pages", async ({ re
     await expectPublic(request, "/resume", (_status, html) =>
       expect(html).not.toContain(`resume-e2e-resume-${RUN}`),
     );
+  }
+});
+
+test("a 3D architecture is checked before it saves, and previews privately", async ({
+  request,
+}) => {
+  const db = service();
+  const title = `E2E Universe ${RUN}`;
+  const { data: created, error } = await db
+    .from("projects")
+    .insert({ slug: `e2e-universe-${RUN}`, title })
+    .select("id")
+    .single();
+  expect(error).toBeNull();
+  const id = created!.id;
+  const storedConfig = async () =>
+    (await db.from("projects").select("scene_config").eq("id", id).single()).data?.scene_config;
+
+  await page.goto(`/admin/projects/${id}`);
+  const section = page.getByRole("region", { name: "3D architecture", exact: true });
+  const json = section.getByLabel("Pipeline (JSON)");
+  const save = section.getByRole("button", { name: "Save 3D architecture" });
+
+  // Mistakes show while typing, and the save action refuses them too.
+  await json.fill("{");
+  await expect(section.getByText(/This isn.t valid JSON/)).toBeVisible();
+  await save.click();
+  await expect(toast("Check the highlighted fields.")).toBeVisible();
+  await json.fill(
+    JSON.stringify({
+      version: 1,
+      metaphor: "generic",
+      stages: [{ id: "a", label: "A", description: "First.", kind: "input" }],
+      edges: [{ from: "a", to: "b" }],
+    }),
+  );
+  await expect(section.getByText(/No stage has the id “b”/)).toBeVisible();
+  await save.click();
+  await expect(toast("Check the highlighted fields.")).toBeVisible();
+  expect(await storedConfig()).toBeNull();
+
+  // A valid pipeline previews as a diagram, then saves.
+  await json.fill("");
+  await section.getByRole("button", { name: "Start from an example" }).click();
+  await expect(section.getByText("Valid: 3 stages, 2 edges.")).toBeVisible();
+  await expect(
+    section.getByRole("img", { name: new RegExp(`Diagram of ${title}.s pipeline: 3 stages`) }),
+  ).toBeVisible();
+  await save.click();
+  await expect(toast("3D architecture saved.")).toBeVisible();
+  expect(await storedConfig()).toMatchObject({ version: 1, stages: [{ id: "request" }, {}, {}] });
+
+  // The private 3D preview shows the draft's pipeline; the public universe doesn't list drafts.
+  await section.getByRole("link", { name: "Preview in 3D" }).click();
+  await expect(page).toHaveURL(new RegExp(`/admin/projects/${id}/universe`));
+  await expect(page.getByRole("heading", { level: 2, name: title })).toBeVisible();
+  await expect(page.getByText("Preview · draft")).toBeVisible();
+  const stages = page.getByRole("complementary").getByRole("list").last().getByRole("button");
+  await expect(stages).toHaveCount(3);
+  await expectPublic(request, "/universe", (status, html) => {
+    expect(status).toBe(200);
+    expect(html).not.toContain(title);
+  });
+  await page.getByRole("link", { name: "Exit" }).click();
+  await expect(page).toHaveURL(new RegExp(`/admin/projects/${id}$`));
+
+  // Emptying the field removes the architecture.
+  await section.getByLabel("Pipeline (JSON)").fill("");
+  await section.getByRole("button", { name: "Save 3D architecture" }).click();
+  await expect(
+    toast(
+      "3D architecture removed. In the universe this project now links straight to its case study.",
+    ),
+  ).toBeVisible();
+  expect(await storedConfig()).toBeNull();
+  await db.from("projects").delete().eq("id", id);
+});
+
+test("links to the Systems Universe appear only while it's switched on", async ({ request }) => {
+  await page.goto("/admin/settings");
+  const pages = page.getByRole("region", { name: "Pages", exact: true });
+  const universeLinks = pages.getByLabel("Link to the Systems Universe");
+  const save = pages.getByRole("button", { name: "Save pages" });
+  const switchedOn = await universeLinks.isChecked();
+  if (!switchedOn) {
+    await universeLinks.check();
+    await save.click();
+    await expect(toast("Systems Universe links switched on.")).toBeVisible();
+  }
+
+  await expectPublic(request, "/", (_status, html) => {
+    expect(html).toContain('href="/universe"');
+  });
+  await expectPublic(request, "/projects/emma", (_status, html) => {
+    expect(html).toContain('href="/universe?project=emma"');
+  });
+  // A project without a 3D architecture gets no link to one.
+  await expectPublic(request, "/projects/iris", (status, html) => {
+    expect(status).toBe(200);
+    expect(html).not.toContain("Explore this architecture in 3D");
+  });
+  await expectPublic(request, "/sitemap.xml", (_status, xml) => {
+    expect(xml).toMatch(/\/universe<\/loc>/);
+  });
+  await expectPublic(request, "/universe", (_status, html) => {
+    expect(html).not.toContain("noindex");
+  });
+
+  // Switched off, the links go; the page still works but stays out of search results.
+  await universeLinks.uncheck();
+  await save.click();
+  await expect(
+    toast(
+      "Systems Universe links switched off. The page itself still works for anyone with the link.",
+    ),
+  ).toBeVisible();
+  await expectPublic(request, "/", (_status, html) => {
+    expect(html).not.toContain('href="/universe"');
+  });
+  await expectPublic(request, "/projects/emma", (_status, html) => {
+    expect(html).not.toContain("Explore this architecture in 3D");
+  });
+  await expectPublic(request, "/sitemap.xml", (_status, xml) => {
+    expect(xml).not.toMatch(/\/universe<\/loc>/);
+  });
+  await expectPublic(request, "/universe", (status, html) => {
+    expect(status).toBe(200);
+    expect(html).toContain("noindex");
+  });
+
+  if (switchedOn) {
+    await universeLinks.check();
+    await save.click();
+    await expect(toast("Systems Universe links switched on.")).toBeVisible();
   }
 });
 

@@ -24,8 +24,11 @@ import {
 import { slugify, uniqueSlug } from "@/lib/admin/slug";
 import { readUploadedObject, removeStored } from "@/lib/admin/storage";
 import { requireAdmin } from "@/lib/auth/admin";
+import { parseSceneConfigText } from "@/lib/universe/schema";
 
 const NOT_FOUND = "That project no longer exists. Reload the page.";
+/** Far above any valid config (16 stages of 400-character descriptions), so only junk is cut off. */
+const MAX_SCENE_TEXT = 100_000;
 
 async function takenSlugs(
   supabase: Awaited<ReturnType<typeof requireAdmin>>["supabase"],
@@ -349,6 +352,43 @@ async function mediaProjectSlug(
     .eq("id", mediaId)
     .maybeSingle();
   return data ? { path: data.storage_path, slug: data.projects?.slug ?? null } : null;
+}
+
+// ---------------------------------------------------------------------------
+// Systems Universe
+// ---------------------------------------------------------------------------
+
+/**
+ * Saves or clears the project's 3D architecture (plan §7b.6). The same schema
+ * as the editor's live check runs here, so an invalid config can't be saved by
+ * any route; the database's own check is the last guard.
+ */
+export async function updateSceneConfig(id: string, form: FormData): Promise<ActionResult> {
+  const { supabase } = await requireAdmin();
+  if (!validId(id)) return failed(NOT_FOUND);
+  const text = formText(form, "scene_config");
+  if (text.length > MAX_SCENE_TEXT) {
+    return failed(CHECK_THE_FORM, {
+      scene_config: ["This is far longer than any pipeline needs."],
+    });
+  }
+  const parsed = parseSceneConfigText(text);
+  if (!parsed.ok) return failed(CHECK_THE_FORM, { scene_config: [parsed.errors.join(" ")] });
+
+  const { data, error } = await supabase
+    .from("projects")
+    .update({ scene_config: parsed.config })
+    .eq("id", id)
+    .select("slug")
+    .maybeSingle();
+  if (error) return describeDatabaseError(error);
+  if (!data) return failed(NOT_FOUND);
+  refreshProjects(data.slug);
+  return succeeded(
+    parsed.config
+      ? "3D architecture saved."
+      : "3D architecture removed. In the universe this project now links straight to its case study.",
+  );
 }
 
 export async function updateProjectMedia(mediaId: string, form: FormData): Promise<ActionResult> {

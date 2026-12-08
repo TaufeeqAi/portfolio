@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { ArrowRight } from "lucide-react";
 import type { HeroSettings } from "@/lib/content/settings";
 import type { ProjectSummary } from "@/lib/content/types";
 import { constellationNodes } from "@/lib/projects/constellation";
@@ -10,16 +12,20 @@ import { SystemsConstellation } from "./systems-constellation";
 /**
  * Hero (spec §5.2). Copy comes from site_settings.hero and is plain server-rendered
  * HTML, so it never waits for the 3D scene. On small screens the headline and both
- * actions come before the constellation (spec §9).
+ * actions come before the constellation (spec §9). When the Systems Universe is
+ * switched on, an explicit link to it follows the constellation; it never
+ * prefetches, so the universe's code stays off the home page.
  */
 export function Hero({
   hero,
   projects,
   hasResume,
+  universe,
 }: {
   hero: HeroSettings;
   projects: ProjectSummary[];
   hasResume: boolean;
+  universe: boolean;
 }) {
   const nodes = constellationNodes(projects);
   return (
@@ -53,6 +59,18 @@ export function Hero({
         </div>
         <div className="lg:col-span-6">
           <SystemsConstellation nodes={nodes} poster={<ConstellationPoster nodes={nodes} />} />
+          {universe ? (
+            <p className="mt-4 text-center">
+              <Link
+                href="/universe"
+                prefetch={false}
+                className="text-accent hover:text-focus inline-flex min-h-11 items-center gap-1.5 text-sm font-medium transition-colors duration-[var(--motion-quick)]"
+              >
+                Enter the Systems Universe
+                <ArrowRight aria-hidden="true" className="size-4" />
+              </Link>
+            </p>
+          ) : null}
         </div>
       </Container>
     </section>

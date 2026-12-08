@@ -299,6 +299,7 @@ export type Database = {
           problem: string;
           published_at: string | null;
           repo_url: string | null;
+          scene_config: Json | null;
           slug: string;
           sort_order: number;
           status: string;
@@ -331,6 +332,7 @@ export type Database = {
           problem?: string;
           published_at?: string | null;
           repo_url?: string | null;
+          scene_config?: Json | null;
           slug: string;
           sort_order?: number;
           status?: string;
@@ -363,6 +365,7 @@ export type Database = {
           problem?: string;
           published_at?: string | null;
           repo_url?: string | null;
+          scene_config?: Json | null;
           slug?: string;
           sort_order?: number;
           status?: string;

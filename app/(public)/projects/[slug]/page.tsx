@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { getProject, getPublishedProjects } from "@/lib/content/queries";
+import { getProject, getPublishedProjects, getSiteSettings } from "@/lib/content/queries";
 import { pageMetadata } from "@/lib/seo";
 import { CaseStudyArticle } from "@/components/projects/case-study-article";
 import { CaseStudySkeleton } from "@/components/projects/case-study-skeleton";
@@ -47,12 +47,23 @@ export default function CaseStudyPage({ params }: PageProps<"/projects/[slug]">)
 
 async function CaseStudy({ params }: { params: PageProps<"/projects/[slug]">["params"] }) {
   const { slug } = await params;
-  const [project, projects] = await Promise.all([getProject(slug), getPublishedProjects()]);
+  const [project, projects, settings] = await Promise.all([
+    getProject(slug),
+    getPublishedProjects(),
+    getSiteSettings(),
+  ]);
   if (!project) notFound();
 
   const index = projects.findIndex((item) => item.slug === project.slug);
   const previous = index > 0 ? projects[index - 1] : undefined;
   const next = index >= 0 && index < projects.length - 1 ? projects[index + 1] : undefined;
 
-  return <CaseStudyArticle project={project} previous={previous} next={next} />;
+  return (
+    <CaseStudyArticle
+      project={project}
+      previous={previous}
+      next={next}
+      universe={settings.sections.universe && project.sceneConfig !== null}
+    />
+  );
 }

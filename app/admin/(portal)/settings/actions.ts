@@ -51,20 +51,35 @@ export async function saveHeroSettings(form: FormData): Promise<ActionResult> {
 }
 
 /**
- * Only the Experience switch is editable. Writing and the universe section
- * don't exist yet, so their stored values are kept as they are (off).
+ * The Experience and Systems Universe switches are editable. Writing doesn't
+ * exist yet, so its stored value is kept as it is (off). The message names
+ * what changed.
  */
 export async function saveSectionSettings(form: FormData): Promise<ActionResult> {
   const { supabase } = await requireAdmin();
   const current = parseSiteSettings(await getAdminSettings(supabase)).sections;
   const experience = formFlag(form, "experience");
+  const universe = formFlag(form, "universe");
+  const changes: string[] = [];
+  if (experience !== current.experience) {
+    changes.push(
+      experience
+        ? "Experience page switched on. It appears once a role is published."
+        : "Experience page switched off.",
+    );
+  }
+  if (universe !== current.universe) {
+    changes.push(
+      universe
+        ? "Systems Universe links switched on."
+        : "Systems Universe links switched off. The page itself still works for anyone with the link.",
+    );
+  }
   return saveSetting(
     supabase,
     "sections",
-    { ...current, experience },
-    experience
-      ? "Experience page switched on. It appears once a role is published."
-      : "Experience page switched off.",
+    { ...current, experience, universe },
+    changes.join(" ") || "Pages saved.",
   );
 }
 

@@ -9,6 +9,7 @@ import {
   PROFILE_COLUMNS,
   PROJECT_COLUMNS,
   PROJECT_SUMMARY_COLUMNS,
+  UNIVERSE_COLUMNS,
   buildFocusGroups,
   toEducation,
   toExperience,
@@ -16,6 +17,7 @@ import {
   toProject,
   toProjectSummary,
   toSocialLink,
+  toUniverseProject,
 } from "./mappers";
 import { parseSiteSettings, type SiteSettings } from "./settings";
 import { contentTags } from "./tags";
@@ -27,6 +29,7 @@ import type {
   Project,
   ProjectSummary,
   SocialLink,
+  UniverseProject,
 } from "./types";
 
 /**
@@ -58,6 +61,23 @@ export async function getPublishedProjects(): Promise<ProjectSummary[]> {
     .order("title");
   if (error) fail("projects", error.message);
   return data.map((row) => toProjectSummary(row, url));
+}
+
+/** Published projects with their Systems Universe pipelines, in the curated order. */
+export async function getUniverseProjects(): Promise<UniverseProject[]> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag(contentTags.projects);
+
+  const { url } = getSupabasePublicEnv();
+  const { data, error } = await createSupabasePublicClient()
+    .from("projects")
+    .select(UNIVERSE_COLUMNS)
+    .eq("status", "published")
+    .order("sort_order")
+    .order("title");
+  if (error) fail("projects", error.message);
+  return data.map((row) => toUniverseProject(row, url));
 }
 
 /** One published project with its media, or null when it doesn't exist or isn't public. */

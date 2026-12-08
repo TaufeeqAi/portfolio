@@ -5,12 +5,10 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  Component,
   useCallback,
   useEffect,
   useRef,
   useState,
-  useSyncExternalStore,
   type CSSProperties,
   type FocusEvent,
   type PointerEvent,
@@ -26,6 +24,12 @@ import {
 import { PARALLAX, sceneTierFor, type SceneTier } from "@/lib/projects/scene-tier";
 import { cn } from "@/lib/utils/cn";
 import { numberWord } from "@/lib/utils/number-word";
+import {
+  browserHints,
+  SceneBoundary,
+  useReducedMotion,
+  whenIdle,
+} from "@/components/three/scene-support";
 import type { PointerState } from "./constellation-scene";
 
 /**
@@ -51,71 +55,6 @@ type SceneMode = "poster" | "loading" | "live" | "lost";
 
 /** After this many lost contexts the hero keeps the poster for the rest of the visit. */
 const MAX_CONTEXT_LOSSES = 2;
-
-const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
-
-function subscribeReducedMotion(onChange: () => void) {
-  const query = window.matchMedia(REDUCED_MOTION);
-  query.addEventListener("change", onChange);
-  return () => query.removeEventListener("change", onChange);
-}
-
-function useReducedMotion() {
-  return useSyncExternalStore(
-    subscribeReducedMotion,
-    () => window.matchMedia(REDUCED_MOTION).matches,
-    () => false,
-  );
-}
-
-/** The renderer behind a hardware-accelerated WebGL 2 context, or null. */
-function webglRenderer(): string | null {
-  try {
-    const canvas = document.createElement("canvas");
-    const gl = canvas.getContext("webgl2", { failIfMajorPerformanceCaveat: true });
-    if (!gl) return null;
-    const info = gl.getExtension("WEBGL_debug_renderer_info");
-    const renderer = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
-    gl.getExtension("WEBGL_lose_context")?.loseContext();
-    return renderer;
-  } catch {
-    return null;
-  }
-}
-
-function deviceTier(): SceneTier | null {
-  const browser = navigator as Navigator & {
-    connection?: { saveData?: boolean };
-    deviceMemory?: number;
-  };
-  return sceneTierFor({
-    width: window.innerWidth,
-    saveData: browser.connection?.saveData === true,
-    deviceMemory: browser.deviceMemory,
-    cores: browser.hardwareConcurrency || undefined,
-    renderer: webglRenderer(),
-  });
-}
-
-/** If the scene's code fails to load or the canvas throws, the poster simply stays. */
-class SceneBoundary extends Component<
-  { onError: () => void; children: ReactNode },
-  { failed: boolean }
-> {
-  override state = { failed: false };
-
-  static getDerivedStateFromError() {
-    return { failed: true };
-  }
-
-  override componentDidCatch() {
-    this.props.onError();
-  }
-
-  override render() {
-    return this.state.failed ? null : this.props.children;
-  }
-}
 
 /** Label and reticle positions, in percentages of the shared frame. */
 function nodePlacement(node: ConstellationNode) {
@@ -155,21 +94,15 @@ export function SystemsConstellation({
   // Decide, once the page is idle, whether this device gets the 3D scene.
   useEffect(() => {
     if (checked || nodes.length === 0) return;
-    const start = () => {
-      const chosen = deviceTier();
+    return whenIdle(() => {
+      const chosen = sceneTierFor(browserHints());
       setChecked(true);
       if (!chosen) return;
       const finePointer = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
       setParallax(finePointer ? PARALLAX[chosen] : 0);
       setTier(chosen);
       setMode("loading");
-    };
-    if ("requestIdleCallback" in window) {
-      const handle = window.requestIdleCallback(start, { timeout: 2000 });
-      return () => window.cancelIdleCallback(handle);
-    }
-    const handle = setTimeout(start, 300);
-    return () => clearTimeout(handle);
+    });
   }, [checked, nodes.length]);
 
   const handleReady = useCallback(() => setMode("live"), []);

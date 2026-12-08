@@ -7,6 +7,7 @@ import { AdminBreadcrumb } from "@/components/admin/admin-breadcrumb";
 import { CoverEditor, GalleryEditor } from "@/components/admin/project-media-editor";
 import { ProjectForm } from "@/components/admin/project-forms";
 import { ProjectStatusActions } from "@/components/admin/project-status-actions";
+import { SceneConfigEditor } from "@/components/admin/scene-config-editor";
 import {
   AdminMain,
   AdminPageHeader,
@@ -20,12 +21,12 @@ import { idSchema } from "@/lib/admin/schemas";
 import { requireAdmin } from "@/lib/auth/admin";
 import { publicStorageUrl } from "@/lib/storage";
 import { getSupabasePublicEnv } from "@/lib/supabase/env";
-import { updateProject } from "../actions";
+import { updateProject, updateSceneConfig } from "../actions";
 
 export const metadata: Metadata = { title: "Edit project" };
 
 const EDITOR_COLUMNS =
-  "id, slug, status, title, category, tagline, summary, ownership, problem, goals, architecture, workflow, decisions, evaluation, limitations, lessons, tech_stack, tags, capability_groups, featured, repo_url, demo_url, video_url, evidence_point, cover_path, cover_alt, updated_at, published_at, project_media (id, storage_path, media_type, alt_text, caption, sort_order), project_skills (skill_id)" as const;
+  "id, slug, status, title, category, tagline, summary, ownership, problem, goals, architecture, workflow, decisions, evaluation, limitations, lessons, tech_stack, tags, capability_groups, featured, repo_url, demo_url, video_url, evidence_point, cover_path, cover_alt, scene_config, updated_at, published_at, project_media (id, storage_path, media_type, alt_text, caption, sort_order), project_skills (skill_id)" as const;
 
 export default function EditProjectPage({ params }: PageProps<"/admin/projects/[id]">) {
   return (
@@ -182,6 +183,18 @@ async function Editor({ params }: { params: PageProps<"/admin/projects/[id]">["p
             description="In the order they appear on the case study."
           >
             <GalleryEditor projectId={project.id} media={media} />
+          </AdminSection>
+          <AdminSection
+            id="universe"
+            title="3D architecture"
+            description="This project's pipeline in the Systems Universe. Optional: without one, the universe links straight to the case study."
+          >
+            <SceneConfigEditor
+              title={project.title}
+              initial={project.scene_config ? JSON.stringify(project.scene_config, null, 2) : ""}
+              previewHref={`/admin/projects/${project.id}/universe`}
+              action={updateSceneConfig.bind(null, project.id)}
+            />
           </AdminSection>
         </div>
 

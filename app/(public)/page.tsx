@@ -49,7 +49,12 @@ export default async function HomePage() {
           alumniOf: education.map((entry) => entry.institution),
         })}
       />
-      <Hero hero={settings.hero} projects={projects} hasResume={profile.resumeUrl !== null} />
+      <Hero
+        hero={settings.hero}
+        projects={projects}
+        hasResume={profile.resumeUrl !== null}
+        universe={settings.sections.universe}
+      />
       <SelectedWork projects={projects} />
       {focusGroups.length > 0 ? (
         <section aria-labelledby="focus-heading" className="pb-20 md:pb-28">
