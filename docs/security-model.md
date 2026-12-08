@@ -1,6 +1,6 @@
 # Security model
 
-**Status:** Current, updated with the admin CMS · **Applies to:** Supabase (Postgres, Auth, Storage) and the Next.js admin area
+**Status:** Current, updated with the contact form · **Applies to:** Supabase (Postgres, Auth, Storage) and the Next.js admin area
 **Source of truth:** `supabase/migrations/` (grants, policies, buckets) and `supabase/tests/database/` (proof).
 If this document and the migrations disagree, the migrations win. Fix the document.
 
@@ -46,10 +46,15 @@ statement.
 | `profile`, `projects`, `project_media`, `experience`, `education`, `skill_categories`, `skills`, `project_skills`, `social_links`, `site_settings` | S      | S I U D                     | all            |
 | `admin_users`                                                                                                                                      | —      | S                           | all            |
 | `contact_messages`                                                                                                                                 | —      | S D, and U on `status` only | all            |
+| `private.contact_rate_events`                                                                                                                      | —      | —                           | —              |
 
 `anon` and `authenticated` have no `TRUNCATE`, `REFERENCES`, `TRIGGER` or `MAINTAIN`. `service_role`
-keeps Supabase's platform defaults. It bypasses RLS anyway, and the Data API has no truncate
-operation. Verified against the hosted catalog on 2026-12-07.
+keeps Supabase's platform defaults on the public tables. It bypasses RLS anyway, and the Data API
+has no truncate operation. Verified against the hosted catalog on 2026-12-07.
+
+`private.contact_rate_events` (the contact form's rate-limit counts) has RLS on and no grants at
+all, not even to `service_role`: only `public.submit_contact_message()` and the retention job
+touch it, and the Data API doesn't expose the `private` schema.
 
 ## 4. Row-level policies
 
@@ -68,8 +73,10 @@ What this means in practice:
 - A draft or archived project, and everything attached to it, is invisible to visitors.
 - A signed-in non-admin sees exactly what an anonymous visitor sees and can change nothing. Their
   updates and deletes match zero rows; their inserts are rejected.
-- Nobody can write to the inbox through the API, including the admin. The planned contact form will
-  insert from the server after validation, spam checks and rate limiting (§7).
+- Nobody can write to the inbox through the API, including the admin. The only way in is
+  `public.submit_contact_message()`, which only `service_role` can execute: the contact route calls
+  it with the secret key after its own checks, and it applies the rate limits before inserting
+  (§7, [contact form notes](contact-form.md)).
 - An admin can triage a message but can't rewrite what the sender wrote.
 - `public.reorder_rows(table, ids)` saves a list's order in one statement. It runs with the caller's
   rights (`SECURITY INVOKER`), so RLS decides what changes: for anyone but an admin, nothing. It
@@ -172,13 +179,13 @@ become a way to lock the owner out.
 
 ## 7. Secrets inventory
 
-| Variable                               | Sensitivity                         | Where it lives                                     | Used by                                                                       |
-| -------------------------------------- | ----------------------------------- | -------------------------------------------------- | ----------------------------------------------------------------------------- |
-| `NEXT_PUBLIC_SUPABASE_URL`             | Public                              | `.env.local`, Vercel                               | App (browser and server)                                                      |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Public by design; RLS makes it safe | `.env.local`, Vercel                               | App (browser and server)                                                      |
-| `SUPABASE_SECRET_KEY`                  | **Secret**; bypasses RLS            | `.env.local`, Vercel (once the contact form ships) | Server only, the uses listed below                                            |
-| `SUPABASE_DB_URL`                      | **Secret**; database owner          | `.env.local` only. Never on Vercel                 | `pnpm db:push`, `db:dump`, `admin:grant`, `admin:password`, `admin:reset-2fa` |
-| `SUPABASE_DB_CA_CERT`                  | Not secret (a file path)            | `.env.local`                                       | Scripts, to verify the database's TLS certificate                             |
+| Variable                               | Sensitivity                         | Where it lives                     | Used by                                                                       |
+| -------------------------------------- | ----------------------------------- | ---------------------------------- | ----------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_SUPABASE_URL`             | Public                              | `.env.local`, Vercel               | App (browser and server)                                                      |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Public by design; RLS makes it safe | `.env.local`, Vercel               | App (browser and server)                                                      |
+| `SUPABASE_SECRET_KEY`                  | **Secret**; bypasses RLS            | `.env.local`, Vercel               | Server only, the uses listed below                                            |
+| `SUPABASE_DB_URL`                      | **Secret**; database owner          | `.env.local` only. Never on Vercel | `pnpm db:push`, `db:dump`, `admin:grant`, `admin:password`, `admin:reset-2fa` |
+| `SUPABASE_DB_CA_CERT`                  | Not secret (a file path)            | `.env.local`                       | Scripts, to verify the database's TLS certificate                             |
 
 Local-stack keys printed by `supabase start` are fixed demo values that only work against
 `127.0.0.1`. The end-to-end test passwords in `tests/e2e/support/local-supabase.ts` exist only in
@@ -186,7 +193,9 @@ the local stack.
 
 **Secret-key policy.** The secret key may be used only:
 
-- by the planned contact route handler, to insert a validated message into `contact_messages`; and
+- by the contact route (`app/api/contact/route.ts`), to call `public.submit_contact_message()` with a
+  validated message, and as the HMAC key that turns a visitor's address into a rate-limit key (so
+  rotating it resets the limits); and
 - by future server-only jobs that have no user session, each added to this list with its reason.
 
 It must never be imported by a client component or prefixed `NEXT_PUBLIC_`, and it must never be
@@ -224,19 +233,22 @@ from Project Settings → Database → SSL Configuration and point `SUPABASE_DB_
 | Suite                                            | Runs                         | Covers                                                                                                                                                                                        |
 | ------------------------------------------------ | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `supabase/tests/database/01_content_access`      | `pnpm db:test`, CI           | 42 checks: anon, signed-in non-admin and admin, on every table                                                                                                                                |
-| `supabase/tests/database/02_content_rules`       | `pnpm db:test`, CI           | 20 checks: publishing contract, timestamps, formats, inbox status                                                                                                                             |
+| `supabase/tests/database/02_content_rules`       | `pnpm db:test`, CI           | 24 checks: publishing contract, timestamps, formats, inbox status                                                                                                                             |
 | `supabase/tests/database/03_storage`             | `pnpm db:test`, CI           | 9 checks: bucket limits, upload, list and name rules per identity                                                                                                                             |
 | `supabase/tests/database/04_admin_cms`           | `pnpm db:test`, CI           | 25 checks: with two-step sign-in on, a password-only (`aal1`) admin is refused everywhere; `reorder_rows` rules, the in-use delete guard                                                      |
 | `supabase/tests/database/05_optional_two_factor` | `pnpm db:test`, CI           | 22 checks: two-step sign-in on (code needed) and off (password session is admin), an unfinished setup, `admin_access()` and its grants                                                        |
+| `supabase/tests/database/06_scene_config`        | `pnpm db:test`, CI           | 15 checks: the 3D architecture column's shape and size limits, and who can read and write it                                                                                                  |
+| `supabase/tests/database/07_contact_form`        | `pnpm db:test`, CI           | 25 checks: only `service_role` can insert into the inbox; nobody can read the rate-limit events; per-sender and site-wide limits; retention and its hourly job                                |
 | `tests/e2e/admin-auth.spec.ts`                   | `pnpm test:e2e`, CI          | Redirects and headers, sign-up disabled, generic errors, non-admin refused, the code step required while two-step sign-in is on (UI and API), owner sign-in and sign-out                      |
 | `tests/e2e/admin-two-factor.spec.ts`             | `pnpm test:e2e`, CI          | Two-step sign-in turned off (with a code) and on again (QR key) in Settings, sign-in with and without it, and a password-only session refused when it tries to remove or add an authenticator |
 | `tests/e2e/admin-storage.spec.ts`                | `pnpm test:e2e`, CI          | The Storage service itself: public URL read, MIME allowlist (415), 8 MB limit (413), non-admin upload refused, a file in use kept                                                             |
-| `tests/e2e/admin-cms.spec.ts`                    | `pnpm test:e2e`, CI          | The CMS through the UI: draft, preview, publish, live edit, upload, unpublish, archive, delete; new entries reach the public pages; every admin page fits a 768 px tablet                     |
+| `tests/e2e/admin-cms.spec.ts`                    | `pnpm test:e2e`, CI          | The CMS through the UI: draft, preview, publish, live edit, upload, unpublish, archive, delete; new entries reach the public pages; inbox triage; every admin page fits a 768 px tablet       |
+| `tests/e2e/contact.spec.ts`                      | `pnpm test:e2e`, CI          | The contact form and route: confirmed only once stored, refused requests, the rate limit, and the anonymous API refused on every inbox operation                                              |
 | `scripts/check-hosted.mts`                       | `pnpm check:hosted`, by hand | The live project, using only the publishable key                                                                                                                                              |
 
 The pgTAP suites run inside a transaction that is rolled back, so they are also safe to run against
 the hosted project once after a migration. On 2026-12-07 all 71 checks of the first three suites
-passed there. Locally all 122 pass.
+passed there. Locally all 162 pass.
 
 The end-to-end admin specs each use their own local admin account with its own authenticator
 (enrolled by `tests/e2e/global-setup.ts`), because finishing the code step in one session ends the
@@ -291,12 +303,14 @@ database, and row counts and content checksums matched exactly.
 
 **Free-plan pausing.** Supabase pauses Free-plan projects after a period of inactivity, currently
 about a week. A paused project serves no data until it is restored from the dashboard. The deployment runbook
-will decide how the deployed site handles this.
+will decide how the deployed site handles this. While paused, the contact form answers that the inbox
+can't be reached (it never claims delivery), and the hourly retention job doesn't run until the
+project wakes.
 
 **Brute force.** Sign-in relies on Supabase Auth's rate limits, a long password and the generic error
 message. Server Actions call Supabase from the server, so the limits count the server's requests, not
-each visitor's. App-level throttling for sign-in should be added alongside the contact-form
-rate limiter.
+each visitor's. App-level throttling for sign-in is still to come; the contact form's limiter
+(`private.contact_rate_events`) shows the pattern.
 
 **Two-factor authentication** is available and recommended: while two-step sign-in is on, admin
 access requires an `aal2` session (§2, §6). The owner can turn it off in Settings, with a current code.
@@ -306,6 +320,7 @@ access requires an `aal2` session (§2, §6). The owner can turn it off in Setti
 | Situation                             | Do this now                                                                                                                                                                                                        |
 | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Secret key exposed                    | Project Settings → API Keys: create a new secret key, update Vercel and `.env.local`, delete the old one. Then review recent content and inbox changes.                                                            |
+| Spam gets through the contact form    | Archive or delete it in Admin → Messages. If it keeps coming, lower the limits in a new migration or add a challenge such as Turnstile ([contact form notes](contact-form.md) §3, §4).                             |
 | Database password exposed             | Project Settings → Database: reset the password, update `.env.local`. Then review migration history and `admin_users`.                                                                                             |
 | Owner account suspected compromised   | `pnpm admin:grant <email> --revoke` first. This takes effect on the next query, because RLS re-checks `admin_users` every time. Then `pnpm admin:password <email>` (it also signs out every session) and re-grant. |
 | Owner lost the authenticator app      | `pnpm admin:reset-2fa <email>` (turns two-step sign-in off), then sign in at once and turn it on again with the new app in Settings. It needs `SUPABASE_DB_URL`.                                                   |

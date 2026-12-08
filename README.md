@@ -55,6 +55,7 @@ Everything public is edited at `/admin`; no code changes or redeploys:
 | Social links | Footer, Contact and résumé links                                                                                                  |
 | Media        | Every uploaded file and where it's used; unused files can be deleted                                                              |
 | Settings     | Homepage introduction, the Experience page and Systems Universe switches, search description, Contact page text, two-step sign-in |
+| Messages     | The contact form's inbox: read, search, mark unread, archive, restore, delete, reply by email                                     |
 
 Saving refreshes the affected public pages straight away (cache tags). Images and the résumé upload
 directly to Supabase Storage; a file a page still uses can't be deleted.
@@ -108,6 +109,18 @@ None of it is needed to see anything: the content is in the HTML, nothing moves 
 motion, and the site works the same without JavaScript. What moves, the rules, and how it cleans
 up across navigations are in [the motion notes](docs/motion.md).
 
+## The contact form
+
+`/contact` has a short form (name, email, an optional reason, the message) beside the direct links.
+It posts to `/api/contact`, which checks the origin, format, size, a hidden spam-trap field and every
+field, then stores the message through one database function that only the server's secret key can
+call. That function also applies the rate limits: 3 messages an hour and 5 a day per sender, with a
+site-wide ceiling. "Message sent" appears only once a message is stored; anything else keeps the text
+and says what went wrong. It also works without JavaScript. Messages arrive in Admin → Messages and
+are deleted automatically after 12 months. Without `SUPABASE_SECRET_KEY` the form stays hidden. The
+request path, the abuse controls and their limits, and setup are in the
+[contact form notes](docs/contact-form.md).
+
 ## The Systems Universe
 
 `/universe` is an opt-in, full-screen view: the systems as a constellation, each one unfolding into
@@ -138,8 +151,9 @@ time. So:
 ## Environment variables
 
 See [`.env.example`](.env.example). Only `NEXT_PUBLIC_*` values may reach the browser. The Supabase
-secret key and the database URL are server-only. Where each secret lives and who may use it is in
-the [security model](docs/security-model.md).
+secret key and the database URL are server-only. The secret key switches the contact form on, so set
+it on Vercel as well. Where each secret lives and who may use it is in the
+[security model](docs/security-model.md).
 
 ## Structure
 
@@ -148,11 +162,11 @@ app/(public)/      public routes (home, work, case studies, about, experience, r
 app/(immersive)/   the full-screen Systems Universe (/universe)
 app/admin/         sign-in, the two-step code prompt, and the CMS under (portal)/
 components/        layout, home, projects, content, ui, admin, universe, three (shared 3D helpers)
-lib/               site config, content (queries, mappers, slug gate), admin (validation, uploads), universe (pipeline schema, layout, tiers), seo, supabase, utils
+lib/               site config, content (queries, mappers, slug gate), admin (validation, uploads, inbox), contact (form schema, route checks), universe (pipeline schema, layout, tiers), seo, supabase, utils
 supabase/          config, migrations (schema, RLS, storage), seed, pgTAP tests
 scripts/           database and admin scripts (run with Node's built-in TypeScript support)
 tests/             unit, integration, e2e
-docs/              plan, design spec, information architecture, security model, hero scene, universe and motion notes
+docs/              plan, design spec, information architecture, security model, hero scene, universe, motion and contact form notes
 ```
 
 ## Content rules

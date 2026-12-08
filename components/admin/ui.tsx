@@ -89,11 +89,13 @@ const BADGE_STYLES = {
   unused: "border-border text-text-subtle",
   on: "border-accent/40 text-accent",
   off: "border-border text-text-subtle",
+  unread: "border-accent/40 text-accent",
+  read: "border-border text-text-subtle",
 } as const;
 
 export type BadgeKind = keyof typeof BADGE_STYLES;
 
-/** Status badge (spec §15): draft · published · archived, visible/hidden, and on/off. */
+/** Status badge (spec §15): draft · published · archived, visible/hidden, on/off, and unread/read. */
 export function StatusBadge({ status, className }: { status: BadgeKind; className?: string }) {
   return (
     <span
@@ -151,6 +153,18 @@ export function EmptyState({ title, children }: { title: string; children?: Reac
       {children ? <div className="text-text-muted mt-2 text-sm">{children}</div> : null}
     </div>
   );
+}
+
+/** Date and time for the inbox, e.g. "7 Dec 2026, 14:32 UTC". */
+export function formatAdminDateTime(value: string | null): string {
+  if (!value) return "—";
+  const date = new Date(value);
+  const time = new Intl.DateTimeFormat("en-GB", {
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "UTC",
+  }).format(date);
+  return `${formatAdminDate(value)}, ${time} UTC`;
 }
 
 /** Short date for admin lists, e.g. "7 Dec 2026". */

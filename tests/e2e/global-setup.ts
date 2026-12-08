@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import pg from "pg";
 import type { Database } from "../../lib/supabase/database.types";
 import {
   E2E_ADMINS,
@@ -92,6 +93,28 @@ export default async function globalSetup(): Promise<void> {
     );
   if (draft.error) {
     throw new Error(`[e2e] creating the draft fixture failed: ${draft.error.message}`);
+  }
+
+  await clearContactRateLimits(local.dbUrl);
+}
+
+/**
+ * Every run starts with an empty rate-limit window. The specs send each message
+ * from an address of their own, but the site-wide limit (20 an hour) counts
+ * them all, so a few runs in an hour would otherwise trip it. The events live in
+ * the private schema, out of the API's reach, hence the direct connection.
+ */
+async function clearContactRateLimits(dbUrl: string | null): Promise<void> {
+  if (!dbUrl) {
+    console.warn("[e2e] No local database URL: contact rate limits were not cleared.");
+    return;
+  }
+  const client = new pg.Client({ connectionString: dbUrl });
+  await client.connect();
+  try {
+    await client.query("delete from private.contact_rate_events");
+  } finally {
+    await client.end();
   }
 }
 

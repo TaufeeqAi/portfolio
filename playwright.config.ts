@@ -43,6 +43,8 @@ export default defineConfig({
         ? {
             NEXT_PUBLIC_SUPABASE_URL: supabase.url,
             NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: supabase.publishableKey,
+            // The local stack's fixed demo key: it switches the contact form on.
+            SUPABASE_SECRET_KEY: supabase.secretKey,
           }
         : {}),
     },

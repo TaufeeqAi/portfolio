@@ -515,6 +515,19 @@ export type Database = {
         Args: { ordered_ids: string[]; target_table: string };
         Returns: number;
       };
+      submit_contact_message: {
+        Args: {
+          p_email: string;
+          p_message: string;
+          p_name: string;
+          p_reason?: string;
+          p_sender: string;
+        };
+        Returns: {
+          outcome: string;
+          retry_after: number;
+        }[];
+      };
     };
     Enums: {
       [_ in never]: never;

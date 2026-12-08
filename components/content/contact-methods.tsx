@@ -1,12 +1,24 @@
 import Link from "next/link";
 import { ArrowUpRight, FileText, Mail } from "lucide-react";
 import type { SocialLink } from "@/lib/content/types";
+import { cn } from "@/lib/utils/cn";
 
-/** Email (only when one is published), social links, and the résumé. */
-export function ContactMethods({ email, links }: { email: string | null; links: SocialLink[] }) {
+/**
+ * Email (only when one is published), social links, and the résumé. Two
+ * columns from small screens up, or one (`stacked`) beside the contact form.
+ */
+export function ContactMethods({
+  email,
+  links,
+  stacked = false,
+}: {
+  email: string | null;
+  links: SocialLink[];
+  stacked?: boolean;
+}) {
   const external = links.filter((link) => link.iconKey !== "email");
   return (
-    <ul className="grid gap-3 sm:grid-cols-2">
+    <ul className={cn("grid gap-3", !stacked && "sm:grid-cols-2")}>
       {email ? (
         <li>
           <a href={`mailto:${email}`} className={itemClass}>

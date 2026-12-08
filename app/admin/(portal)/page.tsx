@@ -62,11 +62,11 @@ async function Dashboard() {
     (result) => result.error,
   );
 
-  const stats = [
+  const stats: { label: string; value: number; href?: string }[] = [
     { label: "Published projects", value: published.length },
     { label: "Drafts", value: drafts.length },
     { label: "Archived", value: archived.length },
-    { label: "Unread messages", value: unread.count ?? 0 },
+    { label: "Unread messages", value: unread.count ?? 0, href: "/admin/messages?view=unread" },
   ];
 
   const withoutCover = published.filter((project) => !project.cover_path).length;
@@ -121,15 +121,30 @@ async function Dashboard() {
       />
 
       <ul className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {stats.map((stat) => (
-          <li
-            key={stat.label}
-            className="border-border bg-surface rounded-[var(--radius-card)] border p-5"
-          >
-            <p className="text-text-subtle text-sm">{stat.label}</p>
-            <p className="font-display mt-2 text-3xl font-semibold">{stat.value}</p>
-          </li>
-        ))}
+        {stats.map((stat) => {
+          const content = (
+            <>
+              <p className="text-text-subtle text-sm">{stat.label}</p>
+              <p className="font-display mt-2 text-3xl font-semibold">{stat.value}</p>
+            </>
+          );
+          return (
+            <li key={stat.label}>
+              {stat.href ? (
+                <Link
+                  href={stat.href}
+                  className="border-border bg-surface hover:bg-surface-raised block h-full rounded-[var(--radius-card)] border p-5 transition-colors duration-[var(--motion-quick)]"
+                >
+                  {content}
+                </Link>
+              ) : (
+                <div className="border-border bg-surface h-full rounded-[var(--radius-card)] border p-5">
+                  {content}
+                </div>
+              )}
+            </li>
+          );
+        })}
       </ul>
 
       {someFiguresMissing ? (

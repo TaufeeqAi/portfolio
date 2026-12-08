@@ -7,6 +7,7 @@ import {
   getSiteSettings,
   getSocialLinks,
 } from "@/lib/content/queries";
+import { isContactFormEnabled } from "@/lib/contact/store";
 import { pageMetadata, personJsonLd } from "@/lib/seo";
 import { site } from "@/lib/site";
 import { JsonLd } from "@/components/content/json-ld";
@@ -74,7 +75,11 @@ export default async function HomePage() {
           </section>
         ) : null}
         <AboutPreview profile={profile} education={education} />
-        <ContactCta email={profile.contactEmail} links={links} />
+        <ContactCta
+          email={profile.contactEmail}
+          links={links}
+          formEnabled={isContactFormEnabled()}
+        />
       </ScrollReveal>
     </>
   );

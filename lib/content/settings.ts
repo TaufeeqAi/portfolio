@@ -58,8 +58,7 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   seo: { description: site.description },
   contact: {
     headline: "Let's build something intelligent.",
-    intro:
-      "For roles, collaborations, or questions about a case study, reach me directly through any of these.",
+    intro: "For roles, collaborations, or questions about a case study.",
   },
 };
 

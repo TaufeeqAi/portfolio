@@ -4,18 +4,26 @@ import { ArrowUpRight } from "lucide-react";
 import { AdminSidebar } from "@/components/admin/admin-sidebar";
 import { buttonClass } from "@/components/admin/styles";
 import { Toaster } from "@/components/admin/toaster";
+import { countUnread } from "@/lib/admin/inbox";
 import { getAdminSessionState } from "@/lib/auth/admin";
 import { signOut } from "../actions";
 
 /**
  * The signed-in admin shell. Everything here is static except the account
- * line, which streams in; each page checks admin access itself (requireAdmin),
- * and the database checks it again.
+ * line and the unread count, which stream in; each page checks admin access
+ * itself (requireAdmin), and the database checks it again.
  */
 export default function PortalLayout({ children }: { children: ReactNode }) {
   return (
     <div className="flex-1 lg:grid lg:grid-cols-[15.5rem_minmax(0,1fr)]">
       <AdminSidebar
+        badges={{
+          "/admin/messages": (
+            <Suspense fallback={null}>
+              <UnreadCount />
+            </Suspense>
+          ),
+        }}
         footer={
           <div className="grid gap-2 px-3">
             <Suspense fallback={null}>
@@ -51,5 +59,18 @@ async function SignedInAs() {
     <p className="text-text-subtle text-sm">
       Signed in as <span className="text-text-muted block truncate">{state.email}</span>
     </p>
+  );
+}
+
+async function UnreadCount() {
+  const state = await getAdminSessionState();
+  if (state.status !== "admin") return null;
+  const unread = await countUnread(state.supabase);
+  if (!unread) return null;
+  return (
+    <span className="bg-accent text-bg ml-auto rounded-full px-2 font-mono text-[0.6875rem] leading-5">
+      {unread}
+      <span className="sr-only"> unread</span>
+    </span>
   );
 }

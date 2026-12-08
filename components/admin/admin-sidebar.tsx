@@ -7,6 +7,7 @@ import {
   FolderKanban,
   GraduationCap,
   Images,
+  Inbox,
   LayoutDashboard,
   Link2,
   Menu,
@@ -20,6 +21,7 @@ import { GuardedLink } from "./guarded-link";
 
 const NAV = [
   { href: "/admin", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/admin/messages", label: "Messages", icon: Inbox },
   { href: "/admin/projects", label: "Projects", icon: FolderKanban },
   { href: "/admin/profile", label: "Profile", icon: UserRound },
   { href: "/admin/experience", label: "Experience", icon: BriefcaseBusiness },
@@ -36,7 +38,17 @@ function isActive(pathname: string | null, href: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-function NavItems({ pathname, onNavigate }: { pathname: string | null; onNavigate: () => void }) {
+type Badges = Partial<Record<(typeof NAV)[number]["href"], ReactNode>>;
+
+function NavItems({
+  pathname,
+  onNavigate,
+  badges,
+}: {
+  pathname: string | null;
+  onNavigate: () => void;
+  badges?: Badges;
+}) {
   return (
     <ul className="grid gap-1">
       {NAV.map(({ href, label, icon: Icon }) => {
@@ -51,6 +63,7 @@ function NavItems({ pathname, onNavigate }: { pathname: string | null; onNavigat
             >
               <Icon aria-hidden="true" className="size-4 shrink-0" />
               {label}
+              {badges?.[href]}
             </GuardedLink>
           </li>
         );
@@ -59,16 +72,17 @@ function NavItems({ pathname, onNavigate }: { pathname: string | null; onNavigat
   );
 }
 
-function CurrentNavItems({ onNavigate }: { onNavigate: () => void }) {
-  return <NavItems pathname={usePathname()} onNavigate={onNavigate} />;
+function CurrentNavItems({ onNavigate, badges }: { onNavigate: () => void; badges?: Badges }) {
+  return <NavItems pathname={usePathname()} onNavigate={onNavigate} badges={badges} />;
 }
 
 /**
  * Admin navigation. A fixed sidebar from laptop width; below that, a bar with a
  * menu button that opens the same list. The current section is marked once the
  * path is known (it is URL data, so it streams in after the static shell).
+ * `badges` puts a server-rendered count beside an item, such as unread messages.
  */
-export function AdminSidebar({ footer }: { footer: ReactNode }) {
+export function AdminSidebar({ footer, badges }: { footer: ReactNode; badges?: Badges }) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
   const close = () => setOpen(false);
@@ -99,8 +113,8 @@ export function AdminSidebar({ footer }: { footer: ReactNode }) {
         className={cn("px-3 pb-4 lg:flex lg:flex-1 lg:flex-col", open ? "block" : "hidden lg:flex")}
       >
         <nav aria-label="Admin">
-          <Suspense fallback={<NavItems pathname={null} onNavigate={close} />}>
-            <CurrentNavItems onNavigate={close} />
+          <Suspense fallback={<NavItems pathname={null} onNavigate={close} badges={badges} />}>
+            <CurrentNavItems onNavigate={close} badges={badges} />
           </Suspense>
         </nav>
         <div className="border-border mt-4 border-t pt-4 lg:mt-auto">{footer}</div>

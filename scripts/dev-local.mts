@@ -1,7 +1,8 @@
 /**
  * Runs `next dev` against the LOCAL Supabase stack (`pnpm db:start`) without
- * editing .env.local: the stack's URL and publishable key are set on this
- * process, and Next.js never overrides a variable that is already set.
+ * editing .env.local: the stack's URL and keys are set on this process, and
+ * Next.js never overrides a variable that is already set. The secret key
+ * switches the contact form on, storing messages in the local inbox.
  *
  *   pnpm dev:local             http://localhost:3000
  *   pnpm dev:local -p 3001     extra flags go to `next dev`
@@ -30,6 +31,7 @@ const result = spawnSync(process.execPath, [nextBin, "dev", ...process.argv.slic
     ...process.env,
     NEXT_PUBLIC_SUPABASE_URL: stack.apiUrl,
     NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: stack.publishableKey,
+    SUPABASE_SECRET_KEY: stack.secretKey,
   },
 });
 process.exit(result.status ?? 1);

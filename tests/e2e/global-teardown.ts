@@ -1,10 +1,11 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "../../lib/supabase/database.types";
-import { E2E_DRAFT_SLUG, resolveLocalSupabase } from "./support/local-supabase";
+import { E2E_DRAFT_SLUG, E2E_MAIL_DOMAIN, resolveLocalSupabase } from "./support/local-supabase";
 
 /**
  * Removes the draft project fixture and anything an interrupted CMS run left
- * behind (all named "E2E …" or "e2e-…"). The test accounts stay for the next run.
+ * behind (all named "E2E …" or "e2e-…"), and the contact messages the specs
+ * sent (all from @e2e.portfolio.test). The test accounts stay for the next run.
  * Site settings the CMS spec changes are put back by that spec's own afterAll,
  * because only that run knows the values it replaced.
  */
@@ -22,6 +23,7 @@ export default async function globalTeardown(): Promise<void> {
     supabase.from("skill_categories").delete().like("name", "E2E Group %"),
     supabase.from("experience").delete().like("role_title", "E2E Role %"),
     supabase.from("social_links").delete().like("label", "E2E Link %"),
+    supabase.from("contact_messages").delete().like("email", `%@${E2E_MAIL_DOMAIN}`),
     // The CMS spec uploads a résumé only when none is set, so one left on the
     // profile replaced nothing and the profile goes back to having none.
     supabase

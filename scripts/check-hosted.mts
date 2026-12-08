@@ -109,6 +109,19 @@ check(
     ? "reorder_rows is missing: push the migrations (pnpm db:push)"
     : (reorder.error?.code ?? "REORDER SUCCEEDED"),
 );
+const contact = await supabase.rpc("submit_contact_message", {
+  p_name: "Probe",
+  p_email: "probe@example.com",
+  p_message: "probe",
+  p_sender: "a".repeat(43),
+});
+check(
+  "anon cannot call the contact form's insert",
+  contact.error?.code === "42501",
+  contact.error?.code === "PGRST202"
+    ? "submit_contact_message is missing: push the migrations (pnpm db:push)"
+    : (contact.error?.code ?? "CALL SUCCEEDED"),
+);
 const access = await supabase.rpc("admin_access");
 check(
   "anon cannot ask for admin access",

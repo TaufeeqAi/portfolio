@@ -2,14 +2,20 @@ import { expect, test, type APIRequestContext, type Page } from "@playwright/tes
 import { createClient } from "@supabase/supabase-js";
 import type { Database, Json } from "../../lib/supabase/database.types";
 import { signInAsAdmin } from "./support/admin";
-import { E2E_CMS_ADMIN, E2E_DRAFT_SLUG, resolveLocalSupabase } from "./support/local-supabase";
+import {
+  E2E_CMS_ADMIN,
+  E2E_DRAFT_SLUG,
+  E2E_MAIL_DOMAIN,
+  resolveLocalSupabase,
+} from "./support/local-supabase";
 
 /**
  * The CMS end to end, through the admin UI only: a project goes from draft to
- * published and back with the public site following each step, and new
- * education, skills and experience appear on the public pages. The last test
- * checks every admin page at tablet width. One sign-in for the whole file
- * (auth is rate limited per IP), so the tests run in order.
+ * published and back with the public site following each step, new
+ * education, skills and experience appear on the public pages, and a
+ * visitor's message is read, searched, archived, restored and deleted in the
+ * inbox. The last test checks every admin page at tablet width. One sign-in
+ * for the whole file (auth is rate limited per IP), so the tests run in order.
  * Everything created here is named "E2E …" or "e2e-…" and removed again.
  */
 const local = resolveLocalSupabase();
@@ -119,6 +125,7 @@ test.afterAll(async () => {
   const leftovers = (files ?? []).map((file) => file.name);
   if (leftovers.length > 0) await db.storage.from("project-media").remove(leftovers);
   await db.from("social_links").delete().like("label", `E2E Link ${RUN}%`);
+  await db.from("contact_messages").delete().like("email", `%-${RUN}@${E2E_MAIL_DOMAIN}`);
   for (const key of ["sections", "contact"]) {
     const original = originalSettings.find((row) => row.key === key);
     if (original) await db.from("site_settings").upsert(original);
@@ -547,6 +554,99 @@ test("links to the Systems Universe appear only while it's switched on", async (
   }
 });
 
+test("the inbox: a visitor's message is read, searched, archived, restored and deleted", async ({
+  request,
+  baseURL,
+}) => {
+  const db = service();
+  const sender = `E2E Sender ${RUN}`;
+  const emailOf = (letter: string) => `sender-${letter}-${RUN}@${E2E_MAIL_DOMAIN}`;
+  const statusOf = async (letter: string) =>
+    (await db.from("contact_messages").select("status").eq("email", emailOf(letter)).single()).data
+      ?.status;
+
+  // One message arrives the way a visitor sends it; another is stored directly.
+  const sent = await request.post("/api/contact", {
+    headers: {
+      origin: baseURL!,
+      "x-forwarded-for": `2001:db8:${Math.floor(Math.random() * 0xffff).toString(16)}:1::1`,
+    },
+    data: {
+      name: `${sender} A`,
+      email: emailOf("a"),
+      reason: "collaboration",
+      message: `Hello from ${sender} A.\nShall we talk?`,
+      website: "",
+    },
+  });
+  expect(sent.status()).toBe(201);
+  const stored = await db
+    .from("contact_messages")
+    .insert({ name: `${sender} B`, email: emailOf("b"), message: "Probably spam, (really)." })
+    .select("id")
+    .single();
+  expect(stored.error).toBeNull();
+
+  await page.goto("/admin/messages");
+  const nav = page.getByRole("navigation", { name: "Admin" });
+  await expect(nav.getByRole("link", { name: /^Messages \d+ unread$/ })).toBeVisible();
+
+  // Search narrows the list to this run's two messages.
+  await page.getByRole("searchbox", { name: "Search messages" }).fill(sender);
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await expect(page).toHaveURL(/\/admin\/messages\?q=/);
+  const list = page.getByRole("list", { name: "Messages, newest first" });
+  await expect(list.getByRole("listitem")).toHaveCount(2);
+
+  // Opening a message shows all of it and marks it read.
+  await list.getByRole("link", { name: new RegExp(`${sender} A`) }).click();
+  const message = page.getByRole("article", { name: `Message from ${sender} A` });
+  await expect(message).toContainText("Shall we talk?");
+  await expect(message).toContainText("Collaboration");
+  await expect(message.getByRole("link", { name: "Reply by email" })).toHaveAttribute(
+    "href",
+    `mailto:${emailOf("a")}?subject=Re%3A%20your%20message`,
+  );
+  await expect.poll(() => statusOf("a")).toBe("read");
+  await expect(message.getByRole("button", { name: "Mark as unread" })).toBeVisible();
+
+  // Marking it unread sticks while it stays open.
+  await message.getByRole("button", { name: "Mark as unread" }).click();
+  await expect(toast("Marked as unread.")).toBeVisible();
+  await expect(message.getByRole("button", { name: "Mark as read" })).toBeVisible();
+  expect(await statusOf("a")).toBe("unread");
+
+  // Archived: out of the inbox, listed under Archived, and restored as it was.
+  await message.getByRole("button", { name: "Archive" }).click();
+  await expect(toast("Archived.")).toBeVisible();
+  expect(await statusOf("a")).toBe("archived");
+  await page.goto(`/admin/messages?q=${encodeURIComponent(sender)}`);
+  await expect(list.getByRole("listitem")).toHaveCount(1);
+  await page
+    .getByRole("navigation", { name: "Message views" })
+    .getByRole("link", { name: "Archived" })
+    .click();
+  await list.getByRole("link", { name: new RegExp(`${sender} A`) }).click();
+  await message.getByRole("button", { name: "Restore to inbox" }).click();
+  await expect(toast("Moved back to the inbox.")).toBeVisible();
+  expect(await statusOf("a")).toBe("unread");
+
+  // Deleting asks first, then returns to the list.
+  await page.goto(`/admin/messages/${stored.data!.id}`);
+  const spam = page.getByRole("article", { name: `Message from ${sender} B` });
+  await confirmDialog("Delete…", "Delete message");
+  await expect(toast(`The message from ${sender} B was deleted.`)).toBeVisible();
+  await expect(page).toHaveURL(/\/admin\/messages$/);
+  await expect(spam).toHaveCount(0);
+  expect((await db.from("contact_messages").select("id").eq("email", emailOf("b"))).data).toEqual(
+    [],
+  );
+
+  // Commas and brackets in a search are only text.
+  await page.goto(`/admin/messages?q=${encodeURIComponent("Smith, (Jr)")}`);
+  await expect(page.getByText("No messages match “Smith, (Jr)”")).toBeVisible();
+});
+
 test("every admin page fits a tablet screen, with a menu in place of the sidebar", async () => {
   // A tablet held upright is the narrowest screen the admin is built for.
   const laptop = page.viewportSize();
@@ -555,6 +655,15 @@ test("every admin page fits a tablet screen, with a menu in place of the sidebar
     .from("projects")
     .select("id")
     .eq("slug", E2E_DRAFT_SLUG)
+    .single();
+  const { data: message } = await service()
+    .from("contact_messages")
+    .insert({
+      name: `E2E Tablet ${RUN}`,
+      email: `tablet-${RUN}@${E2E_MAIL_DOMAIN}`,
+      message: "A long line without spaces: " + "x".repeat(300),
+    })
+    .select("id")
     .single();
   const routes = [
     "/admin",
@@ -569,6 +678,8 @@ test("every admin page fits a tablet screen, with a menu in place of the sidebar
     "/admin/social-links",
     "/admin/settings",
     "/admin/media",
+    "/admin/messages",
+    `/admin/messages/${message!.id}`,
   ];
   for (const route of routes) {
     await page.goto(route);

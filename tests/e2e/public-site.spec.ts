@@ -176,10 +176,12 @@ test.describe("other pages", () => {
     await expect(page.getByRole("link", { name: "Agent Compute Fabric" })).toBeVisible();
   });
 
-  test("contact lists direct methods and no unfinished form", async ({ page }) => {
+  test("contact offers the form beside the direct methods", async ({ page }) => {
     await page.goto("/contact");
-    await expect(page.getByRole("link", { name: /GitHub/ }).first()).toBeVisible();
-    await expect(page.locator("main form")).toHaveCount(0);
+    await expect(page.getByRole("heading", { level: 2, name: "Send a message" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Send message" })).toBeVisible();
+    const direct = page.getByRole("region", { name: "Or reach me directly" });
+    await expect(direct.getByRole("link", { name: /GitHub/ }).first()).toBeVisible();
   });
 
   test("hidden experience and unmatched URLs are 404s", async ({ page }) => {
