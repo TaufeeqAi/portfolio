@@ -37,10 +37,12 @@ Run these from the repository, with `.env.local` filled in.
 
 1. `pnpm verify` passes, and CI is green on `main`.
 2. `pnpm db:dump` writes a backup to `backups/` (it needs Docker). Copy it somewhere private.
-3. `pnpm db:push --dry-run`, read what it lists, then `pnpm db:push`. Add `--include-seed` when the
-   seed has changed: it only fills empty fields and adds missing rows.
-4. `pnpm media:sync --dry-run`, then `pnpm media:sync`.
-5. `pnpm check:hosted` passes, and `pnpm check:links` passes.
+3. `pnpm db:push --dry-run`, read what it lists, then `pnpm db:push`.
+4. `pnpm db:seed --dry-run`, then `pnpm db:seed`, whenever `supabase/seed.sql` has changed. It only
+   fills empty fields and adds missing rows. (`db:push --include-seed` is not enough: the Supabase
+   CLI runs a seed file only the first time and afterwards just records its new hash.)
+5. `pnpm media:sync --dry-run`, then `pnpm media:sync`.
+6. `pnpm check:hosted` passes, and `pnpm check:links` passes.
 
 ## 3. Vercel project (once)
 

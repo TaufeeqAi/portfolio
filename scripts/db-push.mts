@@ -4,7 +4,8 @@
  *
  *   pnpm db:push --dry-run          show what would be applied
  *   pnpm db:push                    apply pending migrations
- *   pnpm db:push --include-seed     also apply supabase/seed.sql (idempotent)
+ *   pnpm db:push --include-seed     also apply supabase/seed.sql, the first time only:
+ *                                   later changes to it need `pnpm db:seed`
  *
  * Extra flags are passed through to `supabase db push`.
  */

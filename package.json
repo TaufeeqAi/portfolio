@@ -22,6 +22,7 @@
     "db:types": "supabase gen types typescript --local --schema public > lib/supabase/database.types.ts && prettier --write lib/supabase/database.types.ts",
     "db:push": "node scripts/db-push.mts",
     "db:dump": "node scripts/db-dump.mts",
+    "db:seed": "node scripts/db-seed.mts",
     "admin:grant": "node scripts/grant-admin.mts",
     "admin:password": "node scripts/admin-password.mts",
     "admin:reset-2fa": "node scripts/admin-reset-2fa.mts",

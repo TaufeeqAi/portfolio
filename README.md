@@ -63,7 +63,9 @@ directly to Supabase Storage; a file a page still uses can't be deleted.
 **Starter content.** `supabase/seed.sql` holds the drafted case studies, their pipelines, next steps
 and links. It only fills empty fields, or corrects a value it seeded earlier while that value is
 still unchanged, and never changes a project's status. That makes it safe to apply to the hosted
-project with `pnpm db:push --include-seed`: text edited in the admin stays as it is.
+project with `pnpm db:seed` (`--dry-run` first): text edited in the admin stays as it is. Don't rely on
+`pnpm db:push --include-seed` for this: the Supabase CLI runs a seed file only the first time, and
+after that only records the new file's hash.
 
 **Media library.** Screenshots that belong to the portfolio itself live in `content/media`, listed in
 `content/media/manifest.mts` with their alt text, caption and source. Every image must be genuine
@@ -90,6 +92,7 @@ touched.
 | `pnpm db:lint`                 | Schema linter for `public` and `private`                                                                                                                            |
 | `pnpm db:types`                | Regenerate `lib/supabase/database.types.ts` from the local schema                                                                                                   |
 | `pnpm db:push`                 | Apply pending migrations to the hosted project (`--dry-run` first)                                                                                                  |
+| `pnpm db:seed`                 | Apply `supabase/seed.sql` to the hosted project in one transaction (`--dry-run` first shows what it would fill in and rolls back)                                   |
 | `pnpm db:dump`                 | Back up the hosted database and every uploaded file to `backups/` (gitignored)                                                                                      |
 | `pnpm admin:grant`             | List, grant or revoke admin access (`--local` for the local stack)                                                                                                  |
 | `pnpm admin:password`          | Set a new password at a hidden prompt and sign out every session (`--local` also creates the account if it's missing)                                               |
